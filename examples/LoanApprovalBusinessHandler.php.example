@@ -1,0 +1,62 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Approval;
+
+use Illuminate\Support\Facades\DB;
+use LogicException;
+use Tetranyble\Approval\Application\DTO\ApprovedBusinessAction;
+use Tetranyble\Approval\Infrastructure\Adapter\Out\Business\AbstractApprovedBusinessActionHandler;
+
+/**
+ * EXAMPLE — adapt to your actual loan schema. This example only moves a loan
+ * into READY_FOR_DISBURSEMENT; it does not transfer funds or call an external API.
+ *
+ * Host migration prerequisite:
+ *     loans.approval_execution_key nullable string(191) UNIQUE
+ *
+ * The unique key belongs to the host business schema, not the approval package.
+ */
+final class LoanApprovalBusinessHandler extends AbstractApprovedBusinessActionHandler
+{
+    public function __construct()
+    {
+        parent::__construct('LOAN_APPROVAL');
+    }
+
+    protected function executeIdempotently(ApprovedBusinessAction $action): void
+    {
+        if ($action->subjectType !== 'loan') {
+            throw new LogicException('Unexpected business subject type');
+        }
+
+        DB::transaction(static function () use ($action): void {
+            $loan = DB::table('loans')
+                ->where('workspace_id', $action->workspaceId)
+                ->where('id', $action->subjectId)
+                ->lockForUpdate()
+                ->first();
+
+            if ($loan === null) {
+                throw new LogicException('Loan not found in workspace');
+            }
+
+            if ($loan->approval_execution_key === $action->idempotencyKey) {
+                return; // Exact retry: business state was already applied.
+            }
+
+            if ($loan->approval_execution_key !== null) {
+                throw new LogicException('Loan already processed by another approval');
+            }
+
+            DB::table('loans')
+                ->where('id', $loan->id)
+                ->where('workspace_id', $action->workspaceId)
+                ->update([
+                    'status' => 'READY_FOR_DISBURSEMENT',
+                    'approval_execution_key' => $action->idempotencyKey,
+                ]);
+        });
+    }
+}

@@ -1,0 +1,29 @@
+<?php
+
+// Example only: move this into your host application and replace Host* placeholders.
+// Register ApprovalHostIntegrationServiceProvider after the package provider.
+
+namespace App\Providers;
+
+use Illuminate\Support\ServiceProvider;
+use Tetranyble\Approval\Application\Port\Out\{
+    ApprovalPermissionAuthorizer, ApprovalRuntimeProvider,
+    TimeoutReminderSender, ApprovalEventPublisher
+};
+use Tetranyble\Approval\Infrastructure\Adapter\In\Http\Contracts\ApprovalHttpWorkspaceResolver;
+use Tetranyble\Approval\Infrastructure\Providers\ApprovalHostIntegrationServiceProvider;
+
+final class HostApprovalIntegrationServiceProvider extends ServiceProvider
+{
+    public function register(): void
+    {
+        $this->app->register(ApprovalHostIntegrationServiceProvider::class);
+        $this->app->bind(ApprovalPermissionAuthorizer::class, \App\Approval\HostApprovalPermissionAuthorizer::class);
+        $this->app->bind(ApprovalHttpWorkspaceResolver::class, \App\Approval\HostApprovalWorkspaceResolver::class);
+        $this->app->bind(ApprovalRuntimeProvider::class, \App\Approval\HostApprovalRuntimeProvider::class);
+        $this->app->bind(TimeoutReminderSender::class, \App\Approval\HostTimeoutReminderSender::class);
+        $this->app->bind(ApprovalEventPublisher::class, \App\Approval\HostApprovalEventPublisher::class);
+        $this->app->tag([\App\Approval\HostLoanApprovalHandler::class], 'approval.business.handlers');
+        $this->app->tag([\App\Approval\HostEscalationHandler::class], 'approval.timeout.escalation');
+    }
+}

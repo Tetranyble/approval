@@ -1,0 +1,56 @@
+{
+    "name": "tetranyble/approval",
+    "description": "Reusable approval workflow engine using Ports and Adapters architecture with Laravel persistence adapters.",
+    "type": "library",
+    "license": "MIT",
+    "homepage": "https://github.com/Tetranyble/approval",
+    "require": {
+        "illuminate/auth": "^12.0 || ^13.0",
+        "illuminate/console": "^12.0 || ^13.0",
+        "illuminate/database": "^12.0 || ^13.0",
+        "illuminate/events": "^12.0 || ^13.0",
+        "illuminate/http": "^12.0 || ^13.0",
+        "illuminate/routing": "^12.0 || ^13.0",
+        "illuminate/support": "^12.0 || ^13.0",
+        "illuminate/validation": "^12.0 || ^13.0",
+        "php": "^8.2"
+    },
+    "require-dev": {
+        "fakerphp/faker": "^1.23",
+        "laravel/pint": "^1.32",
+        "orchestra/testbench": "^10.0 || ^11.0",
+        "phpunit/phpunit": "^11.5",
+        "vlucas/phpdotenv": "^5.6"
+    },
+    "autoload": {
+        "psr-4": {
+            "Tetranyble\\Approval\\": "src/",
+            "Tetranyble\\Approval\\Database\\Factories\\": "database/factories/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Tetranyble\\Approval\\Tests\\": "tests/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "Tetranyble\\Approval\\Infrastructure\\Providers\\ApprovalServiceProvider"
+            ]
+        }
+    },
+    "scripts": {
+        "pint": "pint",
+        "test": "phpunit",
+        "test:unit": "phpunit --testsuite Unit",
+        "test:integration": "phpunit --testsuite Integration",
+        "test:feature": "phpunit --testsuite Feature",
+        "check:autoload": "php scripts/check-autoload.php"
+    },
+    "config": {
+        "sort-packages": true
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true
+}
