@@ -284,8 +284,8 @@ class ApprovalTimeoutExecutionTest extends TestCase
                 $this->calls++;
             }
         };
-        $result = (new ApprovalTimeoutDeliveryWorker(new EloquentTimeoutDeliveryOutbox,$this->clock,$sender))->deliver();
-        $this->assertSame(1,$result['skipped']);
-        $this->assertSame(0,$sender->calls);
+        $result = (new ApprovalTimeoutDeliveryWorker(new EloquentTimeoutDeliveryOutbox, $this->clock, $sender))->deliver();
+        $this->assertSame(1, $result['skipped']);
+        $this->assertSame(0, $sender->calls);
     }
 }

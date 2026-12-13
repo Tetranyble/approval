@@ -103,7 +103,7 @@ class EloquentTimeoutDeliveryOutbox implements TimeoutDeliveryOutbox
         return $this->db->connection()->table('approval_stages as s')
             ->join('approvals as a', 'a.id', '=', 's.approval_id')
             ->where('a.workspace_id', $workspaceId)->where('a.request_id', $requestId)
-            ->where('a.status', 'IN_PROGRESS')->where('s.stage_key',$stageKey)
-            ->where('s.status','ACTIVE')->exists();
+            ->where('a.status', 'IN_PROGRESS')->where('s.stage_key', $stageKey)
+            ->where('s.status', 'ACTIVE')->exists();
     }
 }
