@@ -1,6 +1,6 @@
 # Tetranyble Approval
 
-[![CircleCI](https://dl.circleci.com/status-badge/img/gh/Tetranyble/approval/tree/master.svg?style=svg)](https://dl.circleci.com/status-badge/redirect/gh/Tetranyble/approval/tree/master)
+[![CircleCI](https://dl.circleci.com/status-badge/img/gh/Tetranyble/approval/tree/main.svg?style=svg)](https://dl.circleci.com/status-badge/redirect/gh/Tetranyble/approval/tree/main)
 
 A configurable approval workflow engine for Laravel applications, built with Domain-Driven Design and Hexagonal Architecture.
 
