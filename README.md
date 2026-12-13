@@ -6,6 +6,10 @@ A configurable approval workflow engine for Laravel applications, built with Dom
 
 Use Approval to govern requests such as loans, payments, procurement, requisitions and administrative changes without embedding approval logic in each business module. Define who may approve, how decisions are combined, when stages advance, and what happens when a request is rejected or expires. Your application retains ownership of identity, permissions, business data and execution.
 
+## Background
+
+I originally developed this approval engine in Java at Boctrust Microfinance Bank Limited. When I realized I would need the same implementation again, I ported it to PHP and made it a reusable package. It is now available for anyone to use. If you find it helpful, please give the repository a star on GitHub.
+
 ## Features
 
 - Versioned, configurable workflows with dependent and conditional stages.
