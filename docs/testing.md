@@ -9,14 +9,13 @@ composer install
 cp .env.example .env
 composer validate --strict
 composer dump-autoload --optimize --strict-psr
-composer check:autoload
 composer test:unit
 composer test:integration
 composer test:feature
 composer test
 ```
 
-Orchestra Testbench supplies a Laravel application for integration tests. The repository's CI workflow targets Laravel 12/13 and PHP 8.3–8.5; check dependency compatibility for each combination. The latest local validation on 2026-12-13 passed Composer validation, the autoload check, and the complete PHPUnit suite: 249 tests and 1,182 assertions on PHP 8.4.6 with Laravel 12. Local validation does not substitute for observing the remote CI matrix.
+Orchestra Testbench supplies a Laravel application for integration tests. The repository's CI workflow targets Laravel 12/13 and PHP 8.3–8.5; check dependency compatibility for each combination. The latest local validation on 2026-12-13 passed Composer validation and the complete PHPUnit suite: 249 tests and 1,182 assertions on PHP 8.4.6 with Laravel 12. Local validation does not substitute for observing the remote CI matrix.
 
 ## Test database
 

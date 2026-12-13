@@ -60,7 +60,6 @@ vendor/bin/phpunit --filter=ApprovalTimeoutExecutionTest
 vendor/bin/phpunit --filter=ApprovalApplicationServiceTest
 vendor/bin/phpunit --filter=ApprovalFactoryTest
 vendor/bin/phpunit --testsuite Unit
-php scripts/check-autoload.php
 ```
 
 Integration tests use `RefreshDatabase`; configure a disposable testing database. The host must provide the usual Testbench or application test database configuration. Execute the integration suite on the selected database engine before release.

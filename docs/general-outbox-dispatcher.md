@@ -98,8 +98,6 @@ Monitor the `dead` count and the age of the oldest pending item. Dead-lettered e
 Run PHPUnit commands from a package checkout with its development dependencies installed; run Artisan commands from the host application.
 
 ```bash
-php scripts/check-autoload.php
-php scripts/smoke-general-outbox.php
 vendor/bin/phpunit --filter=ApprovalOutboxEventTest
 vendor/bin/phpunit --filter=ApprovalGeneralOutboxDispatcherTest
 vendor/bin/phpunit --filter=ApprovalBusinessExecutionTest

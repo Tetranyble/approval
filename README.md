@@ -90,13 +90,12 @@ git clone https://github.com/Tetranyble/approval.git
 cd approval
 composer install
 cp .env.example .env
-composer check:autoload
 composer test
 ```
 
 Tests use Orchestra Testbench. The default SQLite database is disposable; never run destructive integration tests against a live application database.
 
-Latest local validation (2026-12-13) passed `composer validate --no-check-publish`, `composer check:autoload`, and the full PHPUnit suite: 249 tests and 1,182 assertions on PHP 8.4.6 with Laravel 12. Development tooling includes Laravel Pint, which requires PHP 8.3 or newer; the package runtime requirement remains PHP 8.2.
+Latest local validation (2026-12-13) passed `composer validate --no-check-publish` and the full PHPUnit suite: 249 tests and 1,182 assertions on PHP 8.4.6 with Laravel 12. Development tooling includes Laravel Pint, which requires PHP 8.3 or newer; the package runtime requirement remains PHP 8.2.
 
 ## Contributing and support
 
