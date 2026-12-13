@@ -23,12 +23,26 @@ jobs:
       - run:
           name: Select Laravel and Testbench versions
           command: composer require --dev "laravel/framework:^<< parameters.laravel >>.0" "orchestra/testbench:^<< parameters.testbench >>.0" --no-interaction --no-update
+      - when:
+          condition:
+            equal: ["8.2", << parameters.php >>]
+          steps:
+            - run:
+                name: Omit PHP 8.3-only formatter on PHP 8.2
+                command: composer remove laravel/pint --dev --no-update --no-interaction
       - run:
           name: Install dependencies
           command: composer update --prefer-dist --no-interaction
       - run:
           name: Validate optimized autoload
           command: composer dump-autoload --optimize --strict-psr
+      - unless:
+          condition:
+            equal: ["8.2", << parameters.php >>]
+          steps:
+            - run:
+                name: Check code formatting
+                command: composer pint -- --test
       - run:
           name: Run test suite
           command: composer test
