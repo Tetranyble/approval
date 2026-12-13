@@ -1,5 +1,7 @@
 # Tetranyble Approval
 
+[![CircleCI](https://dl.circleci.com/status-badge/img/gh/Tetranyble/approval/tree/master.svg?style=svg)](https://dl.circleci.com/status-badge/redirect/gh/Tetranyble/approval/tree/master)
+
 A configurable approval workflow engine for Laravel applications, built with Domain-Driven Design and Hexagonal Architecture.
 
 Use Approval to govern requests such as loans, payments, procurement, requisitions and administrative changes without embedding approval logic in each business module. Define who may approve, how decisions are combined, when stages advance, and what happens when a request is rejected or expires. Your application retains ownership of identity, permissions, business data and execution.
