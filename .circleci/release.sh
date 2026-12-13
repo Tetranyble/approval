@@ -84,11 +84,11 @@ verify_remote_tag() {
 
 if [[ -z $existing ]]; then
     [[ $(remote_main_sha) == "$sha" ]] || fail 'main advanced before release creation; rerun on the latest commit.'
-    # Push the exact tested commit as a new tag. A real Git push also triggers Packagist's push webhook.
-    # The credential helper gets GH_TOKEN from the environment; the token is never put in the URL.
-    if ! GIT_TERMINAL_PROMPT=0 git -c credential.helper= \
-        -c 'credential.helper=!gh auth git-credential' \
-        push "https://github.com/$repo.git" "$sha:refs/tags/$version"; then
+    # Create the exact tested commit tag with GH_TOKEN rather than CircleCI's read-only checkout SSH key.
+    # Tag creation is still a repository push event, so Packagist receives its normal webhook.
+    if ! gh api --method POST "repos/$repo/git/refs" \
+        -f "ref=refs/tags/$version" \
+        -f "sha=$sha"; then
         verify_remote_tag || fail 'Tag push failed or tag points to a different commit.'
     fi
 fi

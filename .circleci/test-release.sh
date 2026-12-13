@@ -9,12 +9,25 @@ export GH_TOKEN=fixture-token CIRCLE_BRANCH=main CIRCLE_TAG='' RELEASE_VERSION='
 export RELEASE_FIXTURE="$scratch/releases"
 mkdir -p "$RELEASE_FIXTURE" "$scratch/bin"
 
-# Use a real local Git remote, and stub GitHub Release API calls only.
+# Use a real local Git remote, and stub GitHub API calls.
 cat > "$scratch/bin/gh" <<'MOCK'
 #!/usr/bin/env bash
 set -euo pipefail
-[[ $1 == release ]] || exit 2
-case $2 in
+case $1 in
+    api)
+        [[ $2 == --method && $3 == POST ]] || exit 2
+        tag=''
+        for argument in "$@"; do
+            case $argument in
+                ref=refs/tags/*) tag=${argument#ref=refs/tags/} ;;
+            esac
+        done
+        [[ -n $tag ]] || exit 2
+        git tag "$tag" "$CIRCLE_SHA1"
+        git push -q origin "refs/tags/$tag"
+        ;;
+    release)
+        case $2 in
     view)
         [[ -f "$RELEASE_FIXTURE/$3" ]] || exit 1
         cat "$RELEASE_FIXTURE/$3"
@@ -23,6 +36,9 @@ case $2 in
         [[ ! -f "$RELEASE_FIXTURE/$3" ]] || exit 1
         [[ ${FAIL_CREATE:-0} == 0 ]] || exit 1
         printf 'published\n' > "$RELEASE_FIXTURE/$3"
+        ;;
+    *) exit 2 ;;
+        esac
         ;;
     *) exit 2 ;;
 esac
