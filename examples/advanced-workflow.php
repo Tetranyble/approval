@@ -8,7 +8,7 @@
  * The following is a sample PHP representation of the configuration. It is JSON-compatible.
  */
 $config = [
-    'tenant_id' => 'bank-001',
+    'workspace_id' => 'bank-001',
     'workflow_key' => 'LOAN_APPROVAL',
     'version_id' => 'version-7',
 

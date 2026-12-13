@@ -9,4 +9,5 @@ enum AssignmentStrategy: string
     case GROUP = 'GROUP';
     case HIERARCHY = 'HIERARCHY';
     case DYNAMIC = 'DYNAMIC';
+    case CONFIGURED = 'CONFIGURED';
 }

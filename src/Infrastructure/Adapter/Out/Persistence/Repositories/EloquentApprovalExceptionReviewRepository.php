@@ -24,20 +24,20 @@ class EloquentApprovalExceptionReviewRepository implements ApprovalExceptionRevi
     private function rootId(string $workspaceId, string $requestId): int
     {
         $this->db->requireTransaction();
-        $id = $this->db->connection()->table('approvals')
-            ->where('workspace_id', $workspaceId)->where('request_id', $requestId)->value('id');
-        if ($id === null) {
+        $root = $this->db->connection()->table('approvals')
+            ->where('workspace_id', $workspaceId)->where('request_id', $requestId)->lockForUpdate()->first(['id', 'workspace_id', 'request_id']);
+        if ($root === null || $root->workspace_id !== $workspaceId || $root->request_id !== $requestId) {
             throw new DomainException('Exception task request missing or cross-workspace');
         }
 
-        return (int) $id;
+        return (int) $root->id;
     }
 
     public function findForStage(string $workspaceId, string $requestId, string $stageKey): ?ExceptionReviewTask
     {
         $id = $this->rootId($workspaceId, $requestId);
         $row = $this->db->connection()->table('approval_exception_reviews')
-            ->where('approval_id', $id)->where('stage_key', $stageKey)->first();
+            ->where('approval_id', $id)->where('stage_key', $stageKey)->lockForUpdate()->first();
 
         return $row === null ? null : $this->map($workspaceId, $requestId, $row);
     }
@@ -70,6 +70,10 @@ class EloquentApprovalExceptionReviewRepository implements ApprovalExceptionRevi
 
     private function map(string $workspaceId, string $requestId, object $row): ExceptionReviewTask
     {
+        if ($row->workspace_id !== $workspaceId) {
+            throw new DomainException('Exception review workspace mismatch');
+        }
+
         return new ExceptionReviewTask(
             $workspaceId, $requestId, (string) $row->stage_key, (string) $row->handler_key,
             (string) $row->rule_key, (int) $row->rule_version,
@@ -85,7 +89,7 @@ class EloquentApprovalExceptionReviewRepository implements ApprovalExceptionRevi
     {
         $id = $this->rootId($task->workspaceId, $task->requestId);
         $stage = $this->db->connection()->table('approval_stages')
-            ->where('approval_id', $id)->where('stage_key', $task->stageKey)->first();
+            ->where('approval_id', $id)->where('stage_key', $task->stageKey)->lockForUpdate()->first();
         if ($stage === null || $stage->status !== 'ACTIVE') {
             throw new DomainException('Cannot open an exception review for an inactive stage');
         }

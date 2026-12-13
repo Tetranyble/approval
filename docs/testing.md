@@ -15,7 +15,7 @@ composer test:feature
 composer test
 ```
 
-Orchestra Testbench supplies a Laravel application for integration tests. The repository's CI workflow targets Laravel 12/13 and PHP 8.3–8.5; check dependency compatibility for each combination. The latest local validation on 2026-12-13 passed Composer validation and the complete PHPUnit suite: 249 tests and 1,182 assertions on PHP 8.4.6 with Laravel 12. Local validation does not substitute for observing the remote CI matrix.
+Orchestra Testbench supplies a Laravel application for integration tests. The GitHub Actions test matrix targets Laravel 12 with PHP 8.2–8.5 and Laravel 13 with PHP 8.3–8.5. The separate quality workflow checks Laravel 12 and 13 on PHP 8.4. See [quality checks](quality.md). Prior local validation (before migration consolidation and the new quality gates) on 2026-12-13 passed Composer validation and the complete PHPUnit suite: 249 tests and 1,182 assertions on PHP 8.4.6 with Laravel 12. Local validation does not substitute for observing the remote CI matrix.
 
 ## Test database
 

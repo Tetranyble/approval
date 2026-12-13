@@ -16,17 +16,19 @@ class EloquentApprovalPublicIdRepository implements ApprovalPublicIdRepository
 
     public function internalRequestId(string $workspaceId, string $uuid): ?string
     {
-        $value = $this->db->connection()->table('approvals')
-            ->where('workspace_id', $workspaceId)->where('uuid', $uuid)->value('request_id');
+        $row = $this->db->connection()->table('approvals')
+            ->where('workspace_id', $workspaceId)->where('uuid', $uuid)->first(['workspace_id', 'uuid', 'request_id']);
 
-        return $value === null ? null : (string) $value;
+        return $row === null || $row->workspace_id !== $workspaceId || $row->uuid !== $uuid
+            ? null : $row->request_id;
     }
 
     public function publicRequestUuid(string $workspaceId, string $requestId): ?string
     {
-        $value = $this->db->connection()->table('approvals')
-            ->where('workspace_id', $workspaceId)->where('request_id', $requestId)->value('uuid');
+        $row = $this->db->connection()->table('approvals')
+            ->where('workspace_id', $workspaceId)->where('request_id', $requestId)->first(['workspace_id', 'request_id', 'uuid']);
 
-        return $value === null ? null : (string) $value;
+        return $row === null || $row->workspace_id !== $workspaceId || $row->request_id !== $requestId
+            ? null : $row->uuid;
     }
 }

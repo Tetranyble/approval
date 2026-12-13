@@ -29,41 +29,40 @@ readonly class ApprovalSubjectQueryService implements ApprovalSubjectQueries
             throw new InvalidArgumentException('Actor and limit must be valid');
         }
 
-        foreach ([
-            $subject->approvalWorkspaceId(),
-            $subject->approvalSubjectType(),
-            $subject->approvalSubjectId(),
-            $subject->approvalWorkflowKey(),
-        ] as $value) {
+        $workspaceId = $subject->approvalWorkspaceId();
+        $subjectType = $subject->approvalSubjectType();
+        $subjectId = $subject->approvalSubjectId();
+        $workflowKey = $subject->approvalWorkflowKey();
+        foreach ([$workspaceId, $subjectType, $subjectId, $workflowKey] as $value) {
             if (trim($value) === '') {
                 throw new InvalidArgumentException('Approval subject identity is incomplete');
             }
         }
 
         // Authorization precedes lookup to avoid side-channel existence disclosure.
-        $this->access->assertCanList($subject->approvalWorkspaceId(), $actorId);
+        $this->access->assertCanList($workspaceId, $actorId);
 
         $ids = $this->lookup->requestIds(
-            $subject->approvalWorkspaceId(),
-            $subject->approvalSubjectType(),
-            $subject->approvalSubjectId(),
-            $subject->approvalWorkflowKey(),
+            $workspaceId,
+            $subjectType,
+            $subjectId,
+            $workflowKey,
             $limit,
         );
 
         $items = [];
         foreach ($ids as $id) {
             // find() independently enforces per-request view authorization.
-            $view = $this->queries->find($subject->approvalWorkspaceId(), $id, $actorId);
+            $view = $this->queries->find($workspaceId, $id, $actorId);
             if ($view === null) {
                 continue;
             }
 
             if (
-                $view['workspace_id'] !== $subject->approvalWorkspaceId() ||
-                $view['subject_type'] !== $subject->approvalSubjectType() ||
-                (string) $view['subject_id'] !== $subject->approvalSubjectId() ||
-                $view['workflow_key'] !== $subject->approvalWorkflowKey()
+                $view['workspace_id'] !== $workspaceId ||
+                $view['subject_type'] !== $subjectType ||
+                (string) $view['subject_id'] !== $subjectId ||
+                $view['workflow_key'] !== $workflowKey
             ) {
                 throw new \LogicException('Subject lookup returned a foreign request');
             }

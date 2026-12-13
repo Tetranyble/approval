@@ -48,7 +48,8 @@ class EloquentDelegationAdministrationRepository implements DelegationAdministra
         if ($event === null) {
             return null;
         }
-        if (! hash_equals((string) $event->fingerprint, $fingerprint)) {
+        if ($event->workspace_id !== $workspaceId || $event->command_key !== $commandKey ||
+            ! hash_equals((string) $event->fingerprint, $fingerprint)) {
             throw new DomainException('Delegation command key reused with different content');
         }
 
@@ -79,8 +80,8 @@ class EloquentDelegationAdministrationRepository implements DelegationAdministra
                 $query->whereNull('revoked_at')
                     ->orWhere('revoked_at', '>', Utc::toDb($command->validFrom));
             })
-            ->exists();
-        if ($overlap) {
+            ->lockForUpdate()->first(['id']);
+        if ($overlap !== null) {
             throw new DomainException('An overlapping delegation already exists for this scope and stage');
         }
         $uuid = (string) str()->ulid();
@@ -115,7 +116,7 @@ class EloquentDelegationAdministrationRepository implements DelegationAdministra
         }
         $row = $query->first();
 
-        return $row === null ? null : self::map($row);
+        return $row === null || $row->workspace_id !== $workspaceId || $row->uuid !== $uuid ? null : self::map($row);
     }
 
     public function revoke(string $workspaceId, string $uuid, string $actorId, string $reasonCode, string $commandKey, string $fingerprint, DateTimeImmutable $now): DelegationGrantRecord
@@ -153,7 +154,8 @@ class EloquentDelegationAdministrationRepository implements DelegationAdministra
             ->when($workflowKey !== null, static fn (Builder $query) => $query->where('workflow_key', $workflowKey))
             ->orderByDesc('id')->limit($limit)->get();
 
-        return $rows->map(static fn ($row): DelegationGrantRecord => self::map($row))->all();
+        return $rows->filter(static fn ($row): bool => $row->workspace_id === $workspaceId && ($workflowKey === null || $row->workflow_key === $workflowKey))
+            ->values()->map(static fn ($row): DelegationGrantRecord => self::map($row))->all();
     }
 
     private function audit(string $workspaceId, string $uuid, string $actorId, string $event, string $reasonCode, string $commandKey, string $fingerprint, DateTimeImmutable $now): void

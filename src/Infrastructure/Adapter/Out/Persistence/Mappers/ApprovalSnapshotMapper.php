@@ -26,6 +26,14 @@ class ApprovalSnapshotMapper
             throw new DomainException('Snapshot projections must be loaded together');
         }
 
+        foreach (['stages', 'votes', 'vetoReviews', 'exceptionReviews'] as $relation) {
+            foreach ($root->getRelation($relation) as $row) {
+                if ($row->workspace_id !== $root->workspace_id) {
+                    throw new DomainException('Approval snapshot contains foreign workspace evidence');
+                }
+            }
+        }
+
         $states = [];
         $activated = [];
         $expiry = [];
@@ -53,6 +61,9 @@ class ApprovalSnapshotMapper
                 delegationMode: $row->delegation_mode === null
                     ? null : DelegationMode::from($row->delegation_mode),
                 reasonCode: $row->reason_code,
+                retainedFromDecisionId: $row->retained_from_decision_id,
+                originalDecidedAt: Utc::fromDb($row->getRawOriginal('original_decided_at')),
+                automatic: (bool) $row->automatic,
             );
         }
 
@@ -98,6 +109,8 @@ class ApprovalSnapshotMapper
                 subjectId: (string) $root->subject_id,
                 requesterId: (string) $root->requester_id,
                 makerId: (string) $root->maker_id,
+                predecessorId: $root->predecessor_request_id,
+                signatureFingerprint: $root->signature_fingerprint,
             ),
             workflowContentHash: (string) $root->workflow_hash,
             routingFacts: new RoutingFacts($root->routing_facts),
@@ -120,6 +133,8 @@ class ApprovalSnapshotMapper
         return [
             'workspace_id' => $id->workspaceId,
             'request_id' => $id->id,
+            'predecessor_request_id' => $id->predecessorId,
+            'signature_fingerprint' => $id->signatureFingerprint,
             'workflow_key' => $id->workflowKey,
             'workflow_version_id' => $id->workflowVersionId,
             'workflow_hash' => $snapshot->workflowContentHash,
@@ -170,6 +185,9 @@ class ApprovalSnapshotMapper
             'delegation_evidence_id' => $decision->delegationEvidenceId,
             'delegation_mode' => $decision->delegationMode?->value,
             'reason_code' => $decision->reasonCode,
+            'retained_from_decision_id' => $decision->retainedFromDecisionId,
+            'original_decided_at' => $decision->originalDecidedAt === null ? null : Utc::toDb($decision->originalDecidedAt),
+            'automatic' => $decision->automatic,
         ];
     }
 }

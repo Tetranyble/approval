@@ -19,6 +19,7 @@ I originally developed this approval engine in Java at Boctrust Microfinance Ban
 - Durable timeout reminders, escalation and expiry.
 - Workspace-scoped persistence, public ULIDs, command idempotency and audit history.
 - Optional HTTP API, approval inbox and workflow/delegation administration.
+- Fluent subject submission, resubmission and status queries; authenticated actor actions.
 - Transactional outbox, Laravel event hooks and separate business execution handlers.
 
 ## Requirements
@@ -70,6 +71,20 @@ $result = app(ApprovalApplication::class)->submit(new SubmitApproval(
 
 The workflow must already be published and the identifiers must come from verified host context. The result contains the application request identifier and authorization status. Use the HTTP API or the public-ID repository when generating public links; never expose internal request IDs.
 
+For Eloquent models implementing `ApprovalSubject` and using `HasApprovals`, the optional host integration kit exposes:
+
+```php
+$result = $requisition->submitForApproval($commandKey);
+$status = $requisition->approvalStatus();
+$latest = $requisition->latestApproval();
+// When returned/deferred, after saving the revised business record:
+$next = $requisition->resubmitForApproval($revisionCommandKey);
+// Authenticated assigned actor (HasApprovalActions):
+$user->approve($next->requestId, 'SIGN_OFF', $decisionCommandKey);
+```
+
+The model-level result contains a package-owned public ULID in `requestId`; host IDs remain opaque. See [subject fluent API](docs/subject-fluent-api.md) for the trusted runtime and authorization setup.
+
 Follow the [first workflow walkthrough](docs/quickstart.md) for a complete configuration and submission example.
 
 ## Documentation
@@ -79,10 +94,13 @@ Follow the [first workflow walkthrough](docs/quickstart.md) for a complete confi
 | [Installation](docs/installation.md) | Dependencies, discovery, configuration, migrations and setup |
 | [First workflow](docs/quickstart.md) | Draft, publish, submit, vote and inspect |
 | [Workflow configuration](docs/workflow-configuration.md) | All nine policy categories and compiler constraints |
+| [Workflow seeding](docs/workflow-seeding.md) | Publish and synchronize host-defined workflow catalogs |
 | [Host integration](docs/host-integration-kit.md) | Authorization, workspace, business facts and model helpers |
+| [Subject fluent API](docs/subject-fluent-api.md) | Submission, resubmission, status and business-model contracts |
 | [HTTP API](docs/public-approval-api.md) | Public ULIDs, commands, query and management endpoints |
 | [Governance administration](docs/veto-and-workflow-administration.md) | Veto clearance and immutable workflow publication |
 | [Delegation and business execution](docs/delegation-administration-and-business-execution.md) | Authority grants and execution handlers |
+| [Requester signatures and revisions](docs/approval-revisions.md) | Auto-sign, return, deferral, resubmission and retained evidence |
 | [Events and scheduling](docs/approval-events-and-scheduling.md) | Notifications, listeners, worker commands and scheduler |
 | [Configuration reference](docs/approval-environment-configuration.md) | All environment keys and defaults |
 | [Production operations](docs/production.md) | Deployment, retries, monitoring, recovery and release checks |
@@ -97,11 +115,12 @@ cd approval
 composer install
 cp .env.example .env
 composer test
+composer quality
 ```
 
 Tests use Orchestra Testbench. The default SQLite database is disposable; never run destructive integration tests against a live application database.
 
-Latest local validation (2026-12-13) passed `composer validate --no-check-publish` and the full PHPUnit suite: 249 tests and 1,182 assertions on PHP 8.4.6 with Laravel 12. Development tooling includes Laravel Pint, which requires PHP 8.3 or newer; the package runtime requirement remains PHP 8.2.
+Local validation on 2026-12-13 passed `composer quality` on PHP 8.4.6 with Laravel 12: Composer validation, optimized autoload generation, Pint, Deptrac, architecture tests, PHPStan, PHPUnit (320 tests and 1,994 assertions), and Composer audit. The MySQL 8.0.34 and PostgreSQL 17.11 concurrency suites both passed (10 tests and 102 assertions each), and their integration suites both passed (145 tests and 812 assertions each; 22 SQLite-specific tests skipped). Development tooling includes Laravel Pint, which requires PHP 8.3 or newer; the package runtime requirement remains PHP 8.2. See [quality checks](docs/quality.md) for static analysis, architecture checks and CI.
 
 ## Contributing and support
 
@@ -112,3 +131,9 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) before submitting a change. Report repro
 This documentation describes the current implementation. Production suitability depends on the host's security adapters, integration tests and database concurrency verification; the package does not claim certification or exactly-once external effects.
 
 See the [maintainer release checklist](docs/release-checklist.md). This package is released under the [MIT License](LICENSE).
+
+Managed approver positions and actor actions: [integration guide](docs/managed-assignments.md).
+
+## Workspace resolution
+
+Configure single-workspace or multi-tenant operation once. See [Workspace resolution and tenancy](docs/workspace-resolution.md) for configuration, host context, persisted ownership, worker integration, and database layout limits. Existing applications retain legacy behavior until they opt in.

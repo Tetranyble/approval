@@ -1,0 +1,44 @@
+deptrac:
+  paths:
+    - ./src
+  analyser:
+    types:
+      - class
+      - use
+  layers:
+    - name: Domain
+      collectors:
+        - type: classLike
+          value: '^Tetranyble\\Approval\\Domain\\'
+    - name: Application
+      collectors:
+        - type: classLike
+          value: '^Tetranyble\\Approval\\Application\\'
+    - name: Infrastructure
+      collectors:
+        - type: classLike
+          value: '^Tetranyble\\Approval\\Infrastructure\\'
+    - name: Framework
+      collectors:
+        - type: classLike
+          value: '^(Illuminate|Laravel|Symfony|Orchestra)\\'
+    - name: Factories
+      collectors:
+        - type: classLike
+          value: '^Tetranyble\\Approval\\Database\\Factories\\'
+    - name: TestCode
+      collectors:
+        - type: classLike
+          value: '^(Tetranyble\\Approval\\Tests|PHPUnit|Mockery|Faker)\\'
+    - name: UnclassifiedPackageCode
+      collectors:
+        - type: classLike
+          value: '^Tetranyble\\Approval\\(?!Domain\\|Application\\|Infrastructure\\|Database\\Factories\\|Tests\\)'
+  ruleset:
+    Domain: []
+    Application: [Domain]
+    Infrastructure: [Application, Domain, Framework, Factories]
+    Framework: []
+    Factories: [Infrastructure, Application, Domain, Framework]
+    TestCode: []
+    UnclassifiedPackageCode: []

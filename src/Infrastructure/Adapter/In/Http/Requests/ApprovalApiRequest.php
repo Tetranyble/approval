@@ -17,7 +17,6 @@ abstract class ApprovalApiRequest extends FormRequest
     {
         return [
             'workspace_id' => ['prohibited'],
-            'tenant_id' => ['prohibited'],
             'uuid' => ['prohibited'],
             'id' => ['prohibited'],
             'request_id' => ['prohibited'],
@@ -29,6 +28,10 @@ abstract class ApprovalApiRequest extends FormRequest
             'storage_version' => ['prohibited'],
             'routing_facts' => ['prohibited'],
             'facts_hash' => ['prohibited'],
+            'signature_fingerprint' => ['prohibited'],
+            'predecessor_request_id' => ['prohibited'],
+            'automatic' => ['prohibited'],
+            'retained_from_decision_id' => ['prohibited'],
         ];
     }
 

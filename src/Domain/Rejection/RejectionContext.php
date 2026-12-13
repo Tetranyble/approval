@@ -8,7 +8,7 @@ use Tetranyble\Approval\Domain\Decision\DecisionStatus;
 class RejectionContext
 {
     /**
-     * @param  array<string, VetoReview>  $vetoReviews
+     * @param  array<string|int, VetoReview>  $vetoReviews
      * @param  array<string, bool>  $facts
      */
     public function __construct(
@@ -19,8 +19,8 @@ class RejectionContext
     ) {
         foreach ($vetoReviews as $id => $review) {
             if (
-                ! is_string($id) ||
-                trim($id) === '' ||
+                (! is_string($id) && ! is_int($id)) ||
+                trim((string) $id) === '' ||
                 ! $review instanceof VetoReview
             ) {
                 throw new \InvalidArgumentException(

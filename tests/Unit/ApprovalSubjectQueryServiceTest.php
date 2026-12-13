@@ -47,7 +47,7 @@ class ApprovalSubjectQueryServiceTest extends TestCase
         {
             public int $called = 0;
 
-            public function requestIds(string $workspaceId, string $subjectType, string $subjectId, string $workflowKey, int $limit): array
+            public function requestIds(string $workspaceId, string $subjectType, string $subjectId, ?string $workflowKey, int $limit): array
             {
                 $this->called++;
                 if ($workspaceId !== 'w1') {

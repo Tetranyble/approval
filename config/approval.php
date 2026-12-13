@@ -16,6 +16,51 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Workspace resolution
+    |--------------------------------------------------------------------------
+    |
+    | legacy preserves existing explicit subject/HTTP integrations.
+    | single uses one configured ID; multi requires a trusted host resolver.
+    | For shared databases the subject ownership attribute is checked against
+    | persisted data. Columnless tenants require a host ownership resolver.
+    |
+    */
+    'workspace' => [
+        'mode' => env('APPROVAL_WORKSPACE_MODE', 'legacy'),
+        'id' => env('APPROVAL_WORKSPACE_ID'),
+        'resolver' => null,
+        'attribute' => env('APPROVAL_WORKSPACE_ATTRIBUTE', 'workspace_id'),
+        'subject_resolver' => null,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Workflow Catalog
+    |--------------------------------------------------------------------------
+    |
+    | Set enabled to true and run approval:seed explicitly. No definitions are
+    | published during boot or migration. Each workspace key owns a list of
+    | ordinary workflow definitions, omitting workspace_id (inherited here).
+    | The --sync flag retires omitted catalog-managed active versions only.
+    | Keep an explicit empty list to detach all catalog versions in a workspace.
+    |
+    */
+    'catalog' => [
+        'enabled' => env('APPROVAL_CATALOG_ENABLED', false),
+        'actor_id' => env('APPROVAL_CATALOG_ACTOR_ID', 'system:approval-seed'),
+        'workspaces' => [
+            // 'workspace-id' => [
+            //     [
+            //         'workflow_key' => 'PAYMENT_REQUISITION',
+            //         'version_id' => 'v1',
+            //         'stages' => [/* complete stage definitions */],
+            //     ],
+            // ],
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | HTTP API
     |--------------------------------------------------------------------------
     |

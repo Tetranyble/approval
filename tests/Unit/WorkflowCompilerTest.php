@@ -173,6 +173,47 @@ class WorkflowCompilerTest extends TestCase
         );
     }
 
+    public function test_workflow_requires_workspace_id(): void
+    {
+        $config = $this->config();
+        unset($config['workspace_id']);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('workflow.workspace_id: required');
+
+        WorkflowDefinition::fromArray($config);
+    }
+
+    public function test_unknown_workflow_identity_fields_are_rejected(): void
+    {
+        $config = $this->config();
+        $config['unexpected_scope'] = 'another-workspace';
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('workflow.unexpected_scope: unknown field');
+
+        WorkflowDefinition::fromArray($config);
+    }
+
+    public function test_workspace_definition_hash_is_canonical(): void
+    {
+        $config = $this->config();
+        $definition = WorkflowDefinition::fromArray($config);
+
+        self::assertSame('bank-001', $definition->workspaceId);
+        self::assertSame(
+            $definition->contentHash,
+            WorkflowDefinition::fromArray(array_reverse($config, true))->contentHash
+        );
+
+        $config['workspace_id'] = 'another-workspace';
+
+        self::assertNotSame(
+            $definition->contentHash,
+            WorkflowDefinition::fromArray($config)->contentHash
+        );
+    }
+
     public function test_unknown_automated_rule_is_rejected(): void
     {
         $config = $this->config();

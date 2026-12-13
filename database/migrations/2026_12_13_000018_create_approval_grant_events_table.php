@@ -8,14 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $schema = Schema::connection(config('approval.persistence_connection'));
-        $schema->create('approval_delegation_locks', static function (Blueprint $table): void {
-            $table->bigIncrements('id');
-            $table->ulid('uuid')->unique();
-            $table->string('workspace_id', 191);
-            $table->char('scope_hash', 64)->unique();
-        });
-        $schema->create('approval_grant_events', static function (Blueprint $table): void {
+        Schema::create('approval_grant_events', function (Blueprint $table): void {
             $table->bigIncrements('id');
             $table->ulid('uuid')->unique();
             $table->string('workspace_id', 191);
@@ -33,8 +26,6 @@ return new class extends Migration
 
     public function down(): void
     {
-        $schema = Schema::connection(config('approval.persistence_connection'));
-        $schema->dropIfExists('approval_grant_events');
-        $schema->dropIfExists('approval_delegation_locks');
+        Schema::dropIfExists('approval_grant_events');
     }
 };

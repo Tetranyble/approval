@@ -2,6 +2,14 @@
 # See: https://circleci.com/docs/reference/configuration-reference/
 version: 2.1
 
+parameters:
+  publish_release:
+    type: boolean
+    default: true
+  release_version:
+    type: string
+    default: ""
+
 # Define a job to be invoked later in a workflow.
 # See: https://circleci.com/docs/guides/orchestrate/jobs-steps/#jobs-overview & https://circleci.com/docs/reference/configuration-reference/#jobs
 jobs:
@@ -47,6 +55,27 @@ jobs:
           name: Run test suite
           command: composer test
 
+  publish-release:
+    docker:
+      - image: cimg/base:stable
+    environment:
+      RELEASE_VERSION: "<< pipeline.parameters.release_version >>"
+    steps:
+      - checkout
+      - run:
+          name: Install GitHub CLI if needed
+          command: |
+            if ! command -v gh >/dev/null 2>&1; then
+              sudo apt-get update
+              sudo apt-get install -y gh
+            fi
+      - run:
+          name: Verify release script locally
+          command: bash .circleci/test-release.sh
+      - run:
+          name: Publish tested approval release
+          command: bash .circleci/release.sh
+
 # Orchestrate jobs using workflows
 # See: https://circleci.com/docs/guides/orchestrate/workflows/ & https://circleci.com/docs/reference/configuration-reference/#workflows
 workflows:
@@ -54,6 +83,7 @@ workflows:
     jobs:
       - "Approval Ci":
           matrix:
+            alias: approval-test-matrix
             parameters:
               php: ["8.2", "8.3", "8.4", "8.5"]
               laravel: ["12", "13"]
@@ -86,3 +116,9 @@ workflows:
               - php: "8.5"
                 laravel: "13"
                 testbench: "10"
+      - publish-release:
+          requires:
+            - approval-test-matrix
+          context: approval-release
+          serial-group: << pipeline.project.slug >>/approval-release
+          filters: pipeline.git.branch == "main" and pipeline.parameters.publish_release

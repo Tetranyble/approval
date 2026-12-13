@@ -18,6 +18,9 @@ class ApprovalDecision
         public ?string $delegationEvidenceId = null,
         public ?DelegationMode $delegationMode = null,
         public ?string $reasonCode = null,
+        public ?string $retainedFromDecisionId = null,
+        public ?DateTimeImmutable $originalDecidedAt = null,
+        public bool $automatic = false,
     ) {
         foreach (
             [$id, $stageKey, $principalId, $actorId] as $value
@@ -42,6 +45,12 @@ class ApprovalDecision
         }
 
         $isDelegated = $principalId !== $actorId;
+        if (($retainedFromDecisionId === null) !== ($originalDecidedAt === null) ||
+            ($retainedFromDecisionId !== null && (trim($retainedFromDecisionId) === '' ||
+                $retainedFromDecisionId === $id || $originalDecidedAt > $decidedAt)) ||
+            (($automatic || $retainedFromDecisionId !== null) && ($isDelegated || $vote !== Vote::APPROVE))) {
+            throw new \InvalidArgumentException('Invalid signature provenance');
+        }
 
         if (
             ! $isDelegated &&
@@ -90,6 +99,9 @@ class ApprovalDecision
             $other->delegationEvidenceId
             && $this->delegationMode ===
             $other->delegationMode
-            && $this->reasonCode === $other->reasonCode;
+            && $this->reasonCode === $other->reasonCode
+            && $this->retainedFromDecisionId === $other->retainedFromDecisionId
+            && $this->originalDecidedAt == $other->originalDecidedAt
+            && $this->automatic === $other->automatic;
     }
 }

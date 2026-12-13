@@ -19,7 +19,11 @@ class ApprovalVote extends Model
 
     protected $guarded = ['id'];
 
-    protected $casts = ['decided_at' => 'immutable_datetime'];
+    protected $casts = [
+        'decided_at' => 'immutable_datetime',
+        'original_decided_at' => 'immutable_datetime',
+        'automatic' => 'boolean',
+    ];
 
     public function approval(): BelongsTo
     {

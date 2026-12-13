@@ -37,16 +37,24 @@ class EloquentApprovalRequestRepository implements ApprovalRequestRepository
             ->lockForUpdate()
             ->first();
 
-        if ($root === null) {
+        if ($root === null || $root->workspace_id !== $workspaceId || $root->request_id !== $requestId) {
             return null;
         }
 
         // The locked parent is the mandatory serialization boundary for
         // all compliant stage/vote writers on this approval request.
-        $root->load(['stages', 'votes', 'vetoReviews', 'exceptionReviews']);
+        $root->load([
+            'stages' => static fn ($query) => $query->lockForUpdate(),
+            'votes' => static fn ($query) => $query->lockForUpdate(),
+            'vetoReviews' => static fn ($query) => $query->lockForUpdate(),
+            'exceptionReviews' => static fn ($query) => $query->lockForUpdate(),
+        ]);
+
+        $snapshot = $this->mapper->fromDatabase($root);
+        $this->assertRevisionEvidence($snapshot);
 
         return new StoredApprovalRequest(
-            $this->mapper->fromDatabase($root),
+            $snapshot,
             (int) $root->storage_version,
         );
     }
@@ -54,6 +62,7 @@ class EloquentApprovalRequestRepository implements ApprovalRequestRepository
     public function insert(ApprovalRequestSnapshot $snapshot): int
     {
         $this->db->requireTransaction();
+        $this->assertRevisionEvidence($snapshot);
         $attributes = [
             ...$this->mapper->rootAttributes($snapshot),
             ...PublicColumns::forWorkspace($snapshot->identity->workspaceId),
@@ -112,7 +121,8 @@ class EloquentApprovalRequestRepository implements ApprovalRequestRepository
             ->lockForUpdate()
             ->first();
 
-        if ($root === null || (int) $root->storage_version !== $expectedStorageVersion) {
+        if ($root === null || $root->workspace_id !== $identity->workspaceId || $root->request_id !== $identity->id ||
+            (int) $root->storage_version !== $expectedStorageVersion) {
             throw new ConcurrencyConflict('Approval version changed or request is missing');
         }
 
@@ -124,9 +134,11 @@ class EloquentApprovalRequestRepository implements ApprovalRequestRepository
             'subject_id' => $identity->subjectId,
             'requester_id' => $identity->requesterId,
             'maker_id' => $identity->makerId,
+            'predecessor_request_id' => $identity->predecessorId,
+            'signature_fingerprint' => $identity->signatureFingerprint,
         ];
         foreach ($immutable as $column => $expected) {
-            if ((string) $root->{$column} !== $expected) {
+            if ($root->{$column} !== $expected) {
                 throw new DomainException("Cannot change immutable approval identity: {$column}");
             }
         }
@@ -146,7 +158,7 @@ class EloquentApprovalRequestRepository implements ApprovalRequestRepository
         }
 
         $storedStages = $this->db->connection()->table('approval_stages')
-            ->where('approval_id', $root->id)->pluck('stage_key')->all();
+            ->where('approval_id', $root->id)->lockForUpdate()->pluck('stage_key')->all();
         $incomingStages = array_keys($snapshot->stageStates);
         sort($storedStages, SORT_STRING);
         sort($incomingStages, SORT_STRING);
@@ -156,7 +168,7 @@ class EloquentApprovalRequestRepository implements ApprovalRequestRepository
 
         // Fail closed if the candidate snapshot omits or alters any committed vote.
         $existingVotes = $this->db->connection()->table('approval_votes')
-            ->where('approval_id', $root->id)->get()->keyBy('decision_id');
+            ->where('approval_id', $root->id)->lockForUpdate()->get()->keyBy('decision_id');
         $incoming = [];
         foreach ($snapshot->decisions as $decision) {
             if (isset($incoming[$decision->id])) {
@@ -175,7 +187,7 @@ class EloquentApprovalRequestRepository implements ApprovalRequestRepository
         // inside this same transaction; reject missing or altered immutable evidence.
         $storedReviews = $this->db->connection()->table('approval_exception_reviews')
             ->where('approval_id', $root->id)
-            ->whereIn('status', ['ALLOW', 'DENY'])->get()->keyBy('stage_key');
+            ->whereIn('status', ['ALLOW', 'DENY'])->lockForUpdate()->get()->keyBy('stage_key');
         $candidateReviews = [];
         foreach ($snapshot->exceptionReviews as $review) {
             if (isset($candidateReviews[$review->stageKey])) {
@@ -202,7 +214,7 @@ class EloquentApprovalRequestRepository implements ApprovalRequestRepository
 
         // Committed veto reviews are immutable; only additional reviewers may be appended.
         $storedVetos = $this->db->connection()->table('approval_veto_reviews')
-            ->where('approval_id', $root->id)->get()->keyBy('review_id');
+            ->where('approval_id', $root->id)->lockForUpdate()->get()->keyBy('review_id');
         $incomingVetos = [];
         $reviewerKeys = [];
         foreach ($snapshot->vetoReviews as $review) {
@@ -255,6 +267,9 @@ class EloquentApprovalRequestRepository implements ApprovalRequestRepository
 
         foreach ($snapshot->decisions as $decision) {
             if (! isset($existingVotes[$decision->id])) {
+                if ($decision->automatic || $decision->retainedFromDecisionId !== null) {
+                    throw new DomainException('Initial signature provenance cannot be appended after submission');
+                }
                 $this->db->connection()->table('approval_votes')->insert([
                     'approval_id' => $root->id,
                     ...PublicColumns::forWorkspace($snapshot->identity->workspaceId),
@@ -276,6 +291,57 @@ class EloquentApprovalRequestRepository implements ApprovalRequestRepository
         return $expectedStorageVersion + 1;
     }
 
+    /** Verify a revision against committed immutable predecessor evidence. */
+    private function assertRevisionEvidence(ApprovalRequestSnapshot $snapshot): void
+    {
+        $identity = $snapshot->identity;
+        if ($identity->predecessorId === null) {
+            foreach ($snapshot->decisions as $decision) {
+                if ($decision->retainedFromDecisionId !== null) {
+                    throw new DomainException('Retained decision requires a predecessor');
+                }
+            }
+
+            return;
+        }
+        $db = $this->db->connection();
+        $previous = $db->table('approvals')->where('workspace_id', $identity->workspaceId)
+            ->where('request_id', $identity->predecessorId)->first();
+        if ($previous === null || $previous->workspace_id !== $identity->workspaceId ||
+            $previous->request_id !== $identity->predecessorId ||
+            ! in_array($previous->status, ['RETURNED', 'DEFERRED'], true) ||
+            $previous->workflow_key !== $identity->workflowKey ||
+            $previous->workflow_version_id !== $identity->workflowVersionId ||
+            $previous->workflow_hash !== $snapshot->workflowContentHash ||
+            $previous->subject_type !== $identity->subjectType || $previous->subject_id !== $identity->subjectId ||
+            $previous->requester_id !== $identity->requesterId) {
+            throw new DomainException('Invalid approval revision predecessor');
+        }
+        $sourceVotes = null;
+        foreach ($snapshot->decisions as $decision) {
+            if ($decision->retainedFromDecisionId === null) {
+                continue;
+            }
+            if ($identity->signatureFingerprint === null ||
+                $previous->signature_fingerprint !== $identity->signatureFingerprint ||
+                $previous->maker_id !== $identity->makerId) {
+                throw new DomainException('Protected facts changed; retained signature is invalid');
+            }
+            $sourceVotes ??= $db->table('approval_votes')->where('approval_id', $previous->id)
+                ->where('workspace_id', $identity->workspaceId)->get()->keyBy('decision_id');
+            $source = $sourceVotes->get($decision->retainedFromDecisionId);
+            if ($source === null || $source->workspace_id !== $identity->workspaceId ||
+                $source->decision_id !== $decision->retainedFromDecisionId ||
+                $source->vote !== 'APPROVE' || $source->stage_key !== $decision->stageKey ||
+                $source->principal_id !== $decision->principalId || $source->actor_id !== $decision->actorId ||
+                $source->delegation_evidence_id !== null || $source->reason_code !== $decision->reasonCode ||
+                (bool) $source->automatic !== $decision->automatic ||
+                Utc::fromDb($source->original_decided_at ?? $source->decided_at) != $decision->originalDecidedAt) {
+                throw new DomainException('Retained signature does not match original committed evidence');
+            }
+        }
+    }
+
     private function baseQuery(): Builder
     {
         $model = new Approval;
@@ -287,13 +353,48 @@ class EloquentApprovalRequestRepository implements ApprovalRequestRepository
     private function sameVote(object $stored, ApprovalDecision $decision): bool
     {
         $expected = $this->mapper->voteAttributes($decision);
+        /** @var array<string, mixed> $storedValues */
+        $storedValues = (array) $stored;
         foreach ($expected as $column => $value) {
-            if ((string) ($stored->{$column} ?? '') !== (string) ($value ?? '')) {
+            $storedValue = $storedValues[$column] ?? null;
+            if ($column === 'automatic') {
+                if ($this->databaseBoolean($storedValue) !== $value) {
+                    return false;
+                }
+
+                continue;
+            }
+            if (in_array($column, ['decided_at', 'original_decided_at'], true)) {
+                if (! is_string($storedValue) && $storedValue !== null || ! is_string($value) && $value !== null ||
+                    ! $this->sameTimestamp($storedValue, $value)) {
+                    return false;
+                }
+
+                continue;
+            }
+            if ($storedValue !== $value) {
                 return false;
             }
         }
 
         return true;
+    }
+
+    private function databaseBoolean(mixed $value): bool
+    {
+        return $value === true || $value === 1 || $value === '1' || $value === 'true' || $value === 't';
+    }
+
+    private function sameTimestamp(?string $stored, ?string $expected): bool
+    {
+        if ($stored === null || $expected === null) {
+            return $stored === $expected;
+        }
+
+        $storedAt = Utc::fromDb($stored);
+        $expectedAt = Utc::fromDb($expected);
+
+        return $storedAt !== null && $expectedAt !== null && Utc::toDb($storedAt) === Utc::toDb($expectedAt);
     }
 
     private function isUniqueConflict(QueryException $exception): bool

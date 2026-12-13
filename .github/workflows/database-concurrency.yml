@@ -1,0 +1,91 @@
+name: Database concurrency
+
+on: [push, pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  mysql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: root_test_only
+          MYSQL_DATABASE: approval_test
+          MYSQL_USER: approval
+          MYSQL_PASSWORD: approval_test_only
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 --silent"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=12
+    env:
+      APP_ENV: testing
+      APPROVAL_TEST_ALLOW_EXTERNAL_DB: 'true'
+      APPROVAL_TEST_DB_CONNECTION: mysql
+      APPROVAL_TEST_DB_DATABASE: approval_test
+      APPROVAL_TEST_DB_HOST: 127.0.0.1
+      APPROVAL_TEST_DB_PORT: '3306'
+      APPROVAL_TEST_DB_USERNAME: approval
+      APPROVAL_TEST_DB_PASSWORD: approval_test_only
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, dom, xml, xmlwriter, pdo_mysql, pdo_sqlite
+          tools: composer:v2
+          coverage: none
+      - run: composer update --prefer-dist --no-interaction
+        id: install
+      - name: Database integration regression
+        run: vendor/bin/phpunit --testsuite Integration
+      - name: Concurrent processes (default MySQL isolation)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: vendor/bin/phpunit tests/Concurrency/ApprovalConcurrencyTest.php
+  postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: approval_test
+          POSTGRES_USER: approval
+          POSTGRES_PASSWORD: approval_test_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U approval -d approval_test"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=12
+    env:
+      APP_ENV: testing
+      APPROVAL_TEST_ALLOW_EXTERNAL_DB: 'true'
+      APPROVAL_TEST_DB_CONNECTION: pgsql
+      APPROVAL_TEST_DB_DATABASE: approval_test
+      APPROVAL_TEST_DB_HOST: 127.0.0.1
+      APPROVAL_TEST_DB_PORT: '5432'
+      APPROVAL_TEST_DB_USERNAME: approval
+      APPROVAL_TEST_DB_PASSWORD: approval_test_only
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, dom, xml, xmlwriter, pdo_pgsql, pdo_sqlite
+          tools: composer:v2
+          coverage: none
+      - run: composer update --prefer-dist --no-interaction
+        id: install
+      - name: Database integration regression
+        run: vendor/bin/phpunit --testsuite Integration
+      - name: Concurrent processes (default PostgreSQL isolation)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: vendor/bin/phpunit tests/Concurrency/ApprovalConcurrencyTest.php

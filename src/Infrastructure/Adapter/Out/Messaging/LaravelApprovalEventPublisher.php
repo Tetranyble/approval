@@ -41,11 +41,21 @@ readonly class LaravelApprovalEventPublisher implements ApprovalEventPublisher
         }
 
         $context = [];
-        foreach (['vote', 'decision', 'actor_id', 'principal_id', 'reviewer_id', 'reason_code', 'handler_key'] as $key) {
+        foreach (['vote', 'decision', 'actor_id', 'principal_id', 'reviewer_id', 'reason_code', 'handler_key', 'comment', 'original_decided_at'] as $key) {
             $value = $event->payload[$key] ?? null;
             if (is_string($value) && $value !== '') {
                 $context[$key] = $value;
             }
+        }
+        if (($event->payload['automatic'] ?? false) === true) {
+            $context['automatic'] = 'true';
+        }
+        if (is_string($event->payload['retained_from_decision_id'] ?? null)) {
+            $context['retained'] = 'true';
+        }
+        $predecessor = $event->payload['predecessor_request_id'] ?? null;
+        if (is_string($predecessor) && $predecessor !== '') {
+            $context['predecessor_uuid'] = $this->ids->publicRequestUuid($event->workspaceId, $predecessor);
         }
         $stageKey = $event->payload['stage_key'] ?? null;
         $stageKey = is_string($stageKey) ? $stageKey : null;

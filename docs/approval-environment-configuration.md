@@ -9,6 +9,8 @@ All package-specific environment keys are declared in `config/approval.php` with
 | Key | Default | `config('approval...')` |
 | --- | --- | --- |
 | `APPROVAL_PERSISTENCE_CONNECTION` | `null` (Laravel's `database.default`) | `persistence_connection` |
+| `APPROVAL_CATALOG_ENABLED` | `false` | `catalog.enabled` |
+| `APPROVAL_CATALOG_ACTOR_ID` | `system:approval-seed` | `catalog.actor_id` |
 | `APPROVAL_HTTP_ENABLED` | `false` | `http.enabled` |
 | `APPROVAL_WORKFLOW_ADMIN_ENABLED` | `false` | `http.workflow_administration_enabled` |
 | `APPROVAL_DELEGATION_ADMIN_ENABLED` | `false` | `http.delegation_administration_enabled` |
@@ -61,3 +63,9 @@ These test settings are listed under `approval.testing` for discoverability. The
 `APP_ENV` and `APP_DEBUG` are Laravel application settings, not package settings. They remain in the package's standalone test `.env.example`, but their authoritative configuration is Laravel's own `config/app.php`.
 
 In a deployed Laravel application, prefer `config('approval...')` in source code. Access `env()` only from configuration files; this remains compatible with `php artisan config:cache`.
+
+## Operational validation
+
+Run `php artisan approval:diagnose --strict` after publishing configuration or rebuilding the config cache. Use `--workers` when the host manages all four worker schedules itself. General outbox retry attempts must be 1–100 and its initial retry interval 1–3600 seconds; business and timeout workers require positive retry values. All three delivery lease settings must be 10–3600 seconds. Schedule batch limits must be 1–1000 and overlap lock lifetimes 1–1440 minutes. These checks describe the existing worker and claim-adapter constraints; diagnostics do not change configuration automatically.
+
+Batch leases start together; a lease must cover the full batch, not only the first external operation. Use a smaller batch for slow transports. See [production operations](production.md).

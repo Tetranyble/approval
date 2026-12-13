@@ -191,6 +191,64 @@ class ApprovalApplicationServiceTest extends TestCase
         $this->assertSame(DB::table('approval_audits')->count(), DB::table('approval_outbox')->count());
     }
 
+    public function test_unauthorized_actor_cannot_probe_existing_command_keys(): void
+    {
+        $submitted = $this->submit('private-command');
+        foreach (['private-command', 'unused-command'] as $key) {
+            try {
+                $this->service->castDecision(new CastApprovalDecision(
+                    'workspace-1', $submitted->requestId, 'MANAGER', 'intruder', 'intruder', Vote::APPROVE, $key
+                ));
+                $this->fail('Expected vote permission denial');
+            } catch (DomainException $exception) {
+                self::assertSame('Vote permission denied', $exception->getMessage());
+            }
+        }
+        self::assertSame(1, DB::table('approval_commands')->count());
+        self::assertSame(0, DB::table('approval_votes')->count());
+    }
+
+    public function test_submission_receipt_cannot_redirect_to_another_subject(): void
+    {
+        $this->submit('submit-first', 'loan-first');
+        $second = $this->submit('submit-second', 'loan-second');
+        DB::table('approval_commands')->where('command_key', 'submit-first')
+            ->update(['result_request_id' => $second->requestId]);
+
+        $this->expectException(DomainException::class);
+        $this->expectExceptionMessage('Command receipt references a different submission');
+        $this->submit('submit-first', 'loan-first');
+    }
+
+    public function test_authorized_vote_replays_after_stage_advances(): void
+    {
+        $submitted = $this->submit();
+        $command = new CastApprovalDecision(
+            'workspace-1', $submitted->requestId, 'MANAGER', 'alice', 'alice', Vote::APPROVE, 'vote-replay'
+        );
+        self::assertTrue($this->service->castDecision($command)->decisionRecorded);
+        $replay = $this->service->castDecision($command);
+        self::assertTrue($replay->replayed);
+        self::assertSame($submitted->requestId, $replay->requestId);
+        self::assertSame(1, DB::table('approval_votes')->count());
+    }
+
+    public function test_receipt_cannot_redirect_replay_to_another_approval(): void
+    {
+        $first = $this->submit('submit-first', 'loan-first');
+        $second = $this->submit('submit-second', 'loan-second');
+        $command = new CastApprovalDecision(
+            'workspace-1', $first->requestId, 'MANAGER', 'alice', 'alice', Vote::APPROVE, 'vote-replay'
+        );
+        $this->service->castDecision($command);
+        DB::table('approval_commands')->where('command_key', 'vote-replay')
+            ->update(['result_request_id' => $second->requestId]);
+
+        $this->expectException(DomainException::class);
+        $this->expectExceptionMessage('Command receipt references a different approval');
+        $this->service->castDecision($command);
+    }
+
     public function test_expired_vote_attempt_commits_expiry_without_recording_vote(): void
     {
         $submitted = $this->submit();

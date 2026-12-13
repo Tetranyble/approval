@@ -8,5 +8,7 @@ enum ApprovalRequestStatus: string
     case AUTHORIZED = 'AUTHORIZED';
     case REJECTED = 'REJECTED';
     case EXPIRED = 'EXPIRED';
+    case RETURNED = 'RETURNED';
+    case DEFERRED = 'DEFERRED';
     case CANCELLED = 'CANCELLED';
 }

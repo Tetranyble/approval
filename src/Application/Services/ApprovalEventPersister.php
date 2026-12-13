@@ -41,6 +41,9 @@ class ApprovalEventPersister
                     'delegation_evidence_id' => $event->delegationEvidenceId,
                     'delegation_mode' => $event->delegationMode?->value,
                     'reason_code' => $event->reasonCode,
+                    'automatic' => $event->automatic,
+                    'retained_from_decision_id' => $event->retainedFromDecisionId,
+                    'original_decided_at' => $event->originalDecidedAt?->format('Y-m-d\TH:i:s.uP'),
                 ];
             } elseif ($event instanceof ApprovalExceptionReviewRecorded) {
                 $type = $event->type;
@@ -73,6 +76,9 @@ class ApprovalEventPersister
                 $payload = [
                     'stage_key' => $event->stageKey,
                     'reason_code' => $event->reasonCode,
+                    'actor_id' => $event->actorId,
+                    'comment' => $event->comment,
+                    'predecessor_request_id' => $request->identity->predecessorId,
                 ];
             } else {
                 throw new DomainException('Unsupported domain event type');

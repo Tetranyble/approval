@@ -1,6 +1,6 @@
 <?php
 
-// Minimal supported manual workflow. Replace tenant, workflow, version and principal IDs.
+// Minimal supported manual workflow. Replace workspace, workflow, version and principal IDs.
 $stage = static fn (string $key, array $deps, string $principal, array $timeout = []): array => [
     'key' => $key,
     'depends_on' => $deps,
@@ -15,7 +15,7 @@ $stage = static fn (string $key, array $deps, string $principal, array $timeout 
 ];
 
 return [
-    'tenant_id' => 'tenant-1', 'workflow_key' => 'LOAN', 'version_id' => 'v1',
+    'workspace_id' => 'workspace-1', 'workflow_key' => 'LOAN', 'version_id' => 'v1',
     'stages' => [
         $stage('MANAGER', [], 'alice', [
             ['id' => 'expire_1h', 'type' => 'EXPIRE', 'after_seconds' => 3600],

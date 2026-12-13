@@ -19,11 +19,12 @@ class EloquentApprovalNotificationAudienceRepository implements ApprovalNotifica
 
     public function requesterId(string $workspaceId, string $requestId): ?string
     {
-        $value = $this->db->connection()->table('approvals')
+        $row = $this->db->connection()->table('approvals')
             ->where('workspace_id', $workspaceId)->where('request_id', $requestId)
-            ->value('requester_id');
+            ->first(['workspace_id', 'request_id', 'requester_id']);
 
-        return $value === null ? null : (string) $value;
+        return $row === null || $row->workspace_id !== $workspaceId || $row->request_id !== $requestId
+            ? null : (string) $row->requester_id;
     }
 
     public function actionablePrincipals(
@@ -41,7 +42,7 @@ class EloquentApprovalNotificationAudienceRepository implements ApprovalNotifica
             ->where('request_id', $requestId)
             ->where('status', 'IN_PROGRESS')
             ->first();
-        if ($approval === null) {
+        if ($approval === null || $approval->workspace_id !== $workspaceId || $approval->request_id !== $requestId) {
             return [];
         }
 
@@ -96,7 +97,7 @@ class EloquentApprovalNotificationAudienceRepository implements ApprovalNotifica
             ->where('request_id', $requestId)
             ->where('status', 'IN_PROGRESS')
             ->first();
-        if ($approval === null || ! $db->table('approval_stages')
+        if ($approval === null || $approval->workspace_id !== $workspaceId || $approval->request_id !== $requestId || ! $db->table('approval_stages')
             ->where('approval_id', $approval->id)->where('stage_key', $stageKey)
             ->where('status', 'ACTIVE')->exists()) {
             return [];
@@ -143,7 +144,8 @@ class EloquentApprovalNotificationAudienceRepository implements ApprovalNotifica
         if ($definition->workspaceId !== $workspaceId ||
             $definition->workflowKey !== (string) $approval->workflow_key ||
             $definition->versionId !== (string) $approval->workflow_version_id ||
-            ! hash_equals((string) $published->content_hash, $definition->contentHash)) {
+            ! hash_equals((string) $published->content_hash, $definition->contentHash) ||
+            ! hash_equals((string) $approval->workflow_hash, $definition->contentHash)) {
             throw new DomainException('Published workflow identity or hash mismatch for approval notification');
         }
         foreach ($definition->stages as $stage) {

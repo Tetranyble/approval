@@ -33,17 +33,13 @@ readonly class ApprovalDelegationAdministrationService implements ApprovalDelega
         ]);
 
         return $this->transactions->transaction(function () use ($command, $fingerprint): DelegationGrantRecord {
+            $this->repository->lockScope($command);
             if ($record = $this->repository->replay($command->workspaceId, $command->commandKey, $fingerprint)) {
                 return $record;
             }
             $now = $this->clock->now();
             if ($command->validFrom < $now->sub(new DateInterval('PT60S')) || $command->validUntil <= $now) {
                 throw new DomainException('Delegations cannot be established retroactively or already expired');
-            }
-            $this->repository->lockScope($command);
-            // Re-check after acquiring the scope lock for concurrent command replays.
-            if ($record = $this->repository->replay($command->workspaceId, $command->commandKey, $fingerprint)) {
-                return $record;
             }
 
             return $this->repository->create($command, $fingerprint, $now);

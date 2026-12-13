@@ -10,16 +10,14 @@ Kinship or host-provided ULID trait dependency:
 
 ## Schema
 
-Migration `2026_12_13_000015_add_public_ulids_and_workspace_scope.php`
-introduces the following columns on the existing approval tables; later tables follow the same convention:
+Each of the 20 consolidated creation migrations defines the following columns directly:
 
 ```php
 $table->ulid('uuid')->unique();
 $table->string('workspace_id', 191);
 ```
 
-The migration retains existing private numeric primary keys and foreign keys.
-Existing `tenant_id` columns on scope-owning tables are renamed to `workspace_id`.
+The schema uses private numeric primary keys and workspace-scoped relationships.
 The `uuid` column is the public identifier, **not** the primary key.
 
 ## Eloquent model behavior

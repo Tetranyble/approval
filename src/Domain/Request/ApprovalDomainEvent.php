@@ -12,5 +12,7 @@ class ApprovalDomainEvent implements ApprovalEvent
         public DateTimeImmutable $occurredAt,
         public ?string $stageKey = null,
         public ?string $reasonCode = null,
+        public ?string $actorId = null,
+        public ?string $comment = null,
     ) {}
 }

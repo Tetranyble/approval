@@ -15,14 +15,6 @@ class WorkflowDefinition
     public static function fromArray(
         array $data
     ): self {
-        // Preserve hashes of immutable definitions published before the column rename.
-        // Legacy JSON remains immutable. Only the read-time input is adapted.
-        $canonicalSource = $data;
-        if (array_key_exists('tenant_id', $data) && ! array_key_exists('workspace_id', $data)) {
-            $data['workspace_id'] = $data['tenant_id'];
-            unset($data['tenant_id']);
-        }
-
         ConfigInput::fields(
             $data,
             [
@@ -63,7 +55,7 @@ class WorkflowDefinition
             contentHash: hash(
                 'sha256',
                 json_encode(
-                    self::canonicalize($canonicalSource),
+                    self::canonicalize($data),
                     JSON_THROW_ON_ERROR |
                     JSON_UNESCAPED_SLASHES
                 )

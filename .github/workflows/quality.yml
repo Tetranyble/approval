@@ -1,0 +1,47 @@
+name: Quality
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - laravel: '12'
+            testbench: '10'
+          - laravel: '13'
+            testbench: '11'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, dom, xml, xmlwriter, sqlite3, pdo_sqlite
+          tools: composer:v2
+          coverage: none
+      - name: Validate Composer metadata
+        run: composer validate --strict
+      - name: Select framework version
+        run: composer require --dev "laravel/framework:^${{ matrix.laravel }}.0" "orchestra/testbench:^${{ matrix.testbench }}.0" --no-interaction --no-update
+      - name: Install dependencies
+        id: dependencies
+        run: composer update --prefer-dist --no-interaction
+      - name: Check PSR-4 autoloading
+        run: composer dump-autoload --optimize --strict-psr
+      - name: Check formatting
+        if: always() && steps.dependencies.outcome == 'success'
+        run: composer lint
+      - name: Enforce architecture
+        if: always() && steps.dependencies.outcome == 'success'
+        run: composer architecture
+      - name: Analyse PHP source
+        if: always() && steps.dependencies.outcome == 'success'
+        run: composer analyse
+      - name: Audit dependencies
+        if: always() && steps.dependencies.outcome == 'success'
+        run: composer audit

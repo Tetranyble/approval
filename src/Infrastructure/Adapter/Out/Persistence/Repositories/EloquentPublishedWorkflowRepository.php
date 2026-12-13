@@ -31,7 +31,8 @@ class EloquentPublishedWorkflowRepository implements PublishedWorkflowRepository
             ->where('version_id', $versionId)
             ->first();
 
-        return $row === null ? null : $this->convert($row);
+        return $row === null || $row->workspace_id !== $workspaceId || $row->workflow_key !== $workflowKey || $row->version_id !== $versionId
+            ? null : $this->convert($row);
     }
 
     public function currentPublished(string $workspaceId, string $workflowKey): ?PublishedWorkflowVersion
@@ -52,7 +53,7 @@ class EloquentPublishedWorkflowRepository implements PublishedWorkflowRepository
             ->where('workflow_key', $workflowKey)
             ->where('id', $activeId)
             ->first();
-        if ($row === null) {
+        if ($row === null || $row->workspace_id !== $workspaceId || $row->workflow_key !== $workflowKey) {
             throw new DomainException('Active workflow publication pointer is inconsistent');
         }
 

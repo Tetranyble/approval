@@ -3,10 +3,14 @@
 namespace Tetranyble\Approval\Infrastructure\Providers;
 
 use Illuminate\Support\ServiceProvider;
+use Tetranyble\Approval\Application\Port\In\ApprovalActorEligibility;
 use Tetranyble\Approval\Application\Port\In\ApprovalApplication;
+use Tetranyble\Approval\Application\Port\In\ApprovalAssignmentAdministration;
 use Tetranyble\Approval\Application\Port\In\ApprovalDelegationAdministration;
 use Tetranyble\Approval\Application\Port\In\ApprovalQueries;
+use Tetranyble\Approval\Application\Port\In\ApprovalRevisionApplication;
 use Tetranyble\Approval\Application\Port\In\ApprovalWorkflowAdministration;
+use Tetranyble\Approval\Application\Port\In\ApprovalWorkflowSeeder;
 use Tetranyble\Approval\Application\Port\Out\ApprovalClock;
 use Tetranyble\Approval\Application\Port\Out\ApprovalEventPublisher;
 use Tetranyble\Approval\Application\Port\Out\ApprovalIdGenerator;
@@ -15,6 +19,7 @@ use Tetranyble\Approval\Application\Port\Out\Persistence\GeneralOutboxDeliveryRe
 use Tetranyble\Approval\Application\Port\Out\Persistence\TimeoutDeliveryOutbox;
 use Tetranyble\Approval\Application\Port\Out\TimeoutReminderSender;
 use Tetranyble\Approval\Application\Services\ApprovalApplicationService;
+use Tetranyble\Approval\Application\Services\ApprovalAssignmentAdministrationService;
 use Tetranyble\Approval\Application\Services\ApprovalBusinessExecutionWorker;
 use Tetranyble\Approval\Application\Services\ApprovalDelegationAdministrationService;
 use Tetranyble\Approval\Application\Services\ApprovalExceptionReviewRegistrar;
@@ -24,6 +29,7 @@ use Tetranyble\Approval\Application\Services\ApprovalTimeoutDeliveryWorker;
 use Tetranyble\Approval\Application\Services\ApprovalTimeoutProcessor;
 use Tetranyble\Approval\Application\Services\ApprovalTimeoutRegistrar;
 use Tetranyble\Approval\Application\Services\ApprovalWorkflowAdministrationService;
+use Tetranyble\Approval\Application\Services\ApprovalWorkflowSeedService;
 use Tetranyble\Approval\Domain\Assignment\AssignmentEngine;
 use Tetranyble\Approval\Domain\Assignment\Resolvers\DynamicResolver;
 use Tetranyble\Approval\Domain\Assignment\Resolvers\GroupResolver;
@@ -102,7 +108,11 @@ class ApprovalApplicationServiceProvider extends ServiceProvider
                 leaseSeconds: (int) $app['config']->get('approval.general_outbox_lease_seconds', 120),
             );
         });
+        $this->app->bind(ApprovalAssignmentAdministration::class, ApprovalAssignmentAdministrationService::class);
+        $this->app->bind(ApprovalActorEligibility::class, ApprovalApplicationService::class);
         $this->app->bind(ApprovalApplication::class, ApprovalApplicationService::class);
+        $this->app->bind(ApprovalRevisionApplication::class, ApprovalApplicationService::class);
+        $this->app->bind(ApprovalWorkflowSeeder::class, ApprovalWorkflowSeedService::class);
         $this->app->bind(ApprovalWorkflowAdministration::class,
             ApprovalWorkflowAdministrationService::class);
         $this->app->bind(ApprovalQueries::class,

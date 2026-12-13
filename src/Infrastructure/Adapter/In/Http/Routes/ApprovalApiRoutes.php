@@ -13,6 +13,8 @@ use Tetranyble\Approval\Infrastructure\Adapter\In\Http\Controllers\ApprovalInbox
 use Tetranyble\Approval\Infrastructure\Adapter\In\Http\Controllers\ApprovalRequestController;
 use Tetranyble\Approval\Infrastructure\Adapter\In\Http\Controllers\ApprovalVetoReviewController;
 use Tetranyble\Approval\Infrastructure\Adapter\In\Http\Controllers\CancelApprovalController;
+use Tetranyble\Approval\Infrastructure\Adapter\In\Http\Controllers\RequestApprovalRevisionController;
+use Tetranyble\Approval\Infrastructure\Adapter\In\Http\Controllers\ResubmitApprovalController;
 
 class ApprovalApiRoutes
 {
@@ -41,6 +43,8 @@ class ApprovalApiRoutes
                 Route::post('/{uuid}/decisions', ApprovalDecisionController::class)->whereUlid('uuid')->name('decisions');
                 Route::post('/{uuid}/exception-reviews', ApprovalExceptionReviewController::class)->whereUlid('uuid')->name('exception-reviews');
                 Route::post('/{uuid}/veto-reviews', ApprovalVetoReviewController::class)->whereUlid('uuid')->name('veto-reviews');
+                Route::post('/{uuid}/revisions', RequestApprovalRevisionController::class)->whereUlid('uuid')->name('revisions');
+                Route::post('/{uuid}/resubmit', ResubmitApprovalController::class)->whereUlid('uuid')->name('resubmit');
                 Route::post('/{uuid}/cancel', CancelApprovalController::class)->whereUlid('uuid')->name('cancel');
             });
     }

@@ -20,6 +20,8 @@ class ApprovalAssignmentSnapshot
         public bool $businessOrdered,
         public string $provenanceHash,
         public array $slots,
+        /** @var array<string,string> */
+        public array $positionActors = [],
     ) {
         foreach ([
             $requestId,
@@ -64,6 +66,21 @@ class ApprovalAssignmentSnapshot
             }
 
             $seen[$slot->principalId] = true;
+        }
+        if ($strategy === AssignmentStrategy::CONFIGURED) {
+            if ($positionActors === []) {
+                throw new InvalidArgumentException('Configured assignment requires frozen positions');
+            }
+            foreach ($positionActors as $position => $actor) {
+                if (! is_string($position) || ! is_string($actor) || ! isset($seen[$actor])) {
+                    throw new InvalidArgumentException('Frozen position references an unknown slot');
+                }
+            }
+            if (count(array_unique($positionActors, SORT_STRING)) !== count($slots)) {
+                throw new InvalidArgumentException('Frozen positions do not cover all slots');
+            }
+        } elseif ($positionActors !== []) {
+            throw new InvalidArgumentException('Unexpected frozen positions');
         }
     }
 }

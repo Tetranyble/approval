@@ -11,6 +11,7 @@ use Tetranyble\Approval\Infrastructure\Adapter\Out\Persistence\Models\ApprovalAu
 use Tetranyble\Approval\Infrastructure\Adapter\Out\Persistence\Models\ApprovalCommandReceipt;
 use Tetranyble\Approval\Infrastructure\Adapter\Out\Persistence\Models\ApprovalExceptionReviewTask;
 use Tetranyble\Approval\Infrastructure\Adapter\Out\Persistence\Models\ApprovalGrant;
+use Tetranyble\Approval\Infrastructure\Adapter\Out\Persistence\Models\ApprovalManagedAssignment;
 use Tetranyble\Approval\Infrastructure\Adapter\Out\Persistence\Models\ApprovalOutboxMessage;
 use Tetranyble\Approval\Infrastructure\Adapter\Out\Persistence\Models\ApprovalStage;
 use Tetranyble\Approval\Infrastructure\Adapter\Out\Persistence\Models\ApprovalTimeoutAction;
@@ -32,6 +33,7 @@ class ApprovalFactoryTest extends TestCase
             ApprovalStage::class,
             ApprovalVote::class,
             ApprovalAssignment::class,
+            ApprovalManagedAssignment::class,
             ApprovalAudit::class,
             ApprovalOutboxMessage::class,
             ApprovalCommandReceipt::class,

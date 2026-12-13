@@ -7,6 +7,14 @@ use Tetranyble\Approval\Domain\Decision\Vote;
 
 class CastDecisionRequest extends ApprovalApiRequest
 {
+    protected function prepareForValidation(): void
+    {
+        parent::prepareForValidation();
+        if (is_int($this->input('principal_id'))) {
+            $this->merge(['principal_id' => (string) $this->input('principal_id')]);
+        }
+    }
+
     public function rules(): array
     {
         return [

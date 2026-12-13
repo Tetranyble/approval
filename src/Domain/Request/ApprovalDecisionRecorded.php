@@ -21,6 +21,9 @@ class ApprovalDecisionRecorded implements ApprovalEvent
         public ?string $delegationEvidenceId,
         public ?DelegationMode $delegationMode,
         public ?string $reasonCode,
+        public ?string $retainedFromDecisionId = null,
+        public ?DateTimeImmutable $originalDecidedAt = null,
+        public bool $automatic = false,
     ) {
         $this->type = 'DECISION_RECORDED';
     }
@@ -40,6 +43,9 @@ class ApprovalDecisionRecorded implements ApprovalEvent
             $decision->delegationEvidenceId,
             $decision->delegationMode,
             $decision->reasonCode,
+            $decision->retainedFromDecisionId,
+            $decision->originalDecidedAt,
+            $decision->automatic,
         );
     }
 }

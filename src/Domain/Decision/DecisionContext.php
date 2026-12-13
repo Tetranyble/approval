@@ -5,8 +5,8 @@ namespace Tetranyble\Approval\Domain\Decision;
 class DecisionContext
 {
     /**
-     * @param  array<string, int>  $eligibleWeights
-     * @param  array<string, Vote>  $votes
+     * @param  array<string|int, int>  $eligibleWeights
+     * @param  array<string|int, Vote>  $votes
      */
     public function __construct(
         public array $eligibleWeights,
@@ -14,8 +14,8 @@ class DecisionContext
     ) {
         foreach ($eligibleWeights as $id => $weight) {
             if (
-                ! is_string($id) ||
-                $id === '' ||
+                (! is_string($id) && ! is_int($id)) ||
+                trim((string) $id) === '' ||
                 ! is_int($weight) ||
                 $weight < 1
             ) {

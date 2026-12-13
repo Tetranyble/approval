@@ -9,7 +9,7 @@ class DelegationContext
     /**
      * @param  list<string>  $assignedPrincipalIds
      * @param  list<string>  $actionablePrincipalIds
-     * @param  array<string,string>  $recordedActorsByPrincipal
+     * @param  array<string|int,string>  $recordedActorsByPrincipal
      */
     public function __construct(
         public string $workspaceId,
@@ -82,7 +82,7 @@ class DelegationContext
 
         foreach ($recordedActorsByPrincipal as $principal => $actor) {
             if (
-                ! is_string($principal) ||
+                (! is_string($principal) && ! is_int($principal)) ||
                 ! isset($assigned[$principal]) ||
                 isset($actionable[$principal]) ||
                 ! is_string($actor) ||

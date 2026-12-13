@@ -5,3 +5,7 @@
 /.env
 /.idea/
 /.DS_Store
+/.phpstan.cache/
+/.deptrac.cache
+
+/benchmark-*.json

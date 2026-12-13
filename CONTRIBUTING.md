@@ -12,6 +12,6 @@ For significant architectural or policy changes, discuss the proposal in an issu
 
 Follow the current PSR-4 namespaces and Hexagonal Architecture boundaries. Keep Eloquent in infrastructure, host-specific integrations behind ports, and policy decisions in domain classes. Maintain workspace scoping, canonical public ULIDs, immutable evidence, published-version integrity and transactional consistency. Never introduce allow-all production defaults.
 
-Run the commands in [testing](docs/testing.md) before submitting. If real database or concurrency tests cannot be run, state that clearly in the pull request. Changes affecting locking require tests against the database engine concerned.
+Run `composer quality` and the relevant database tests in [testing](docs/testing.md) before submitting. See [quality checks](docs/quality.md) for tooling requirements and architecture rules. Do not add blanket analysis suppressions or architecture exceptions merely to obtain a passing build. If real database or concurrency tests cannot be run, state that clearly in the pull request. Changes affecting locking require tests against the database engine concerned.
 
 Be respectful, review the code rather than the contributor, and disclose limitations honestly. Contributions are licensed under the repository's [MIT License](LICENSE).

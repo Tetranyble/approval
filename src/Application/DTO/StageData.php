@@ -14,6 +14,9 @@ class StageData
         public AutomationFacts $automationFacts,
         public array $rejectionFacts = [],
         public ?string $subjectOwnerId = null,
+        public ?string $signatureFingerprint = null,
+        /** @var array<string,string|int> Trusted subject-selected position holders. */
+        public array $selectedActors = [],
     ) {
         if (trim($scopeKey) === '') {
             throw new \InvalidArgumentException('Stage scope is required');

@@ -17,8 +17,9 @@ class LaravelApprovalTransactionManager implements ApprovalTransactionManager
 
     public function transaction(Closure $work): mixed
     {
-        // Do not automatically re-run an application command on deadlock.
-        // Caller may deliberately retry the entire idempotent command.
-        return $this->db->connection()->transaction($work, attempts: 1);
+        // Laravel retries only deadlocks. Retrying from this transaction boundary
+        // rolls back the entire command before it can expose a transient database
+        // deadlock to a caller; command receipts preserve idempotent replay.
+        return $this->db->connection()->transaction($work, attempts: 3);
     }
 }

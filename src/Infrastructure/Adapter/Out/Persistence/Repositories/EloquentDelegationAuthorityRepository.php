@@ -32,7 +32,7 @@ class EloquentDelegationAuthorityRepository implements DelegationAuthorityReposi
         $model->setConnection($this->db->connectionName());
         $at = Utc::toDb($asOf);
 
-        $rows = $model->newQuery()
+        $query = $model->newQuery()
             ->where('workspace_id', $workspaceId)
             ->where('scope_key', $scopeKey)
             ->where('workflow_key', $workflowKey)
@@ -46,8 +46,8 @@ class EloquentDelegationAuthorityRepository implements DelegationAuthorityReposi
             ->where(function ($q) use ($at) {
                 $q->whereNull('revoked_at')->orWhere('revoked_at', '>', $at);
             })
-            ->orderBy('id')
-            ->get();
+            ->orderBy('id');
+        $rows = ($this->db->connection()->transactionLevel() > 0 ? $query->lockForUpdate() : $query)->get();
 
         return $rows->map(static fn (ApprovalGrant $row): AuthorityEvidence => new AuthorityEvidence(
             id: $row->grant_id,

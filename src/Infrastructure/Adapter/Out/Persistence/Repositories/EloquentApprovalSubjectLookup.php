@@ -19,7 +19,7 @@ class EloquentApprovalSubjectLookup implements ApprovalSubjectLookup
         string $workspaceId,
         string $subjectType,
         string $subjectId,
-        string $workflowKey,
+        ?string $workflowKey,
         int $limit,
     ): array {
         if ($limit < 1 || $limit > 100) {
@@ -30,7 +30,7 @@ class EloquentApprovalSubjectLookup implements ApprovalSubjectLookup
             ->where('workspace_id', $workspaceId)
             ->where('subject_type', $subjectType)
             ->where('subject_id', $subjectId)
-            ->where('workflow_key', $workflowKey)
+            ->when($workflowKey !== null, static fn ($query) => $query->where('workflow_key', $workflowKey))
             ->orderByDesc('id')
             ->limit($limit)
             ->pluck('request_id')

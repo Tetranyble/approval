@@ -2,6 +2,7 @@
 
 namespace Tetranyble\Approval\Infrastructure\Adapter\Out\Persistence\Repositories;
 
+use DomainException;
 use Illuminate\Database\Query\Builder;
 use Tetranyble\Approval\Application\Port\Out\Persistence\ApprovalQueryRepository;
 use Tetranyble\Approval\Infrastructure\Adapter\Out\Persistence\Support\DbGuard;
@@ -21,10 +22,17 @@ class EloquentApprovalQueryRepository implements ApprovalQueryRepository
     {
         $root = $this->db->connection()->table('approvals')
             ->where('workspace_id', $workspaceId)->where('request_id', $requestId)->first();
-        if ($root === null) {
+        if ($root === null || $root->workspace_id !== $workspaceId || $root->request_id !== $requestId) {
             return null;
         }
         $view = $this->summary($root);
+        if ($root->predecessor_request_id !== null) {
+            $previous = $this->db->connection()->table('approvals')->where('workspace_id', $workspaceId)
+                ->where('request_id', $root->predecessor_request_id)->first(['uuid', 'workspace_id', 'request_id']);
+            if ($previous !== null && $previous->workspace_id === $workspaceId && $previous->request_id === $root->predecessor_request_id) {
+                $view['predecessor_uuid'] = $previous->uuid;
+            }
+        }
         $view['domain_revision'] = (int) $root->domain_revision;
         $view['storage_version'] = (int) $root->storage_version;
         $view['routing_facts'] = json_decode((string) $root->routing_facts, true, 512, JSON_THROW_ON_ERROR);
@@ -46,7 +54,10 @@ class EloquentApprovalQueryRepository implements ApprovalQueryRepository
                 'principal_id' => $row->principal_id,
                 'actor_id' => $row->actor_id,
                 'vote' => $row->vote,
-                'decided_at' => self::date($row->decided_at),
+                'decided_at' => self::date($row->original_decided_at ?? $row->decided_at),
+                'recorded_at' => self::date($row->decided_at),
+                'retained' => $row->retained_from_decision_id !== null,
+                'automatic' => (bool) $row->automatic,
                 'delegated' => $row->delegation_evidence_id !== null,
                 'reason_code' => $row->reason_code,
             ])->all();
@@ -103,28 +114,34 @@ class EloquentApprovalQueryRepository implements ApprovalQueryRepository
             })
             ->select([
                 'slot.id as cursor_id', 'slot.uuid as cursor_uuid', 'slot.uuid as uuid',
-                'request.uuid as approval_uuid', 'slot.principal_id', 'slot.weight', 'slot.ordinal',
+                'request.uuid as approval_uuid', 'request.workspace_id', 'slot.principal_id', 'slot.weight', 'slot.ordinal',
                 'slot.stage_key', 'stage.activated_at', 'stage.expiry_at',
                 'assignment.scope_key', 'assignment.business_ordered',
                 'request.request_id', 'request.workflow_key', 'request.subject_type', 'request.subject_id',
             ]);
 
-        return $this->page($query, $before, $limit, 'slot.id', static fn ($row): array => [
-            'uuid' => $row->uuid,
-            'approval_uuid' => $row->approval_uuid,
-            'request_id' => $row->request_id,
-            'workflow_key' => $row->workflow_key,
-            'subject_type' => $row->subject_type,
-            'subject_id' => $row->subject_id,
-            'stage_key' => $row->stage_key,
-            'principal_id' => $row->principal_id,
-            'weight' => (int) $row->weight,
-            'ordinal' => (int) $row->ordinal,
-            'scope_key' => $row->scope_key,
-            'business_ordered' => (bool) $row->business_ordered,
-            'activated_at' => self::date($row->activated_at),
-            'expiry_at' => self::date($row->expiry_at),
-        ], 'approval_assignment_slots', $workspaceId);
+        return $this->page($query, $before, $limit, 'slot.id', static function ($row) use ($actorId): array {
+            if ($row->principal_id !== $actorId) {
+                throw new DomainException('Inbox projection contains a different principal');
+            }
+
+            return [
+                'uuid' => $row->uuid,
+                'approval_uuid' => $row->approval_uuid,
+                'request_id' => $row->request_id,
+                'workflow_key' => $row->workflow_key,
+                'subject_type' => $row->subject_type,
+                'subject_id' => $row->subject_id,
+                'stage_key' => $row->stage_key,
+                'principal_id' => $row->principal_id,
+                'weight' => (int) $row->weight,
+                'ordinal' => (int) $row->ordinal,
+                'scope_key' => $row->scope_key,
+                'business_ordered' => (bool) $row->business_ordered,
+                'activated_at' => self::date($row->activated_at),
+                'expiry_at' => self::date($row->expiry_at),
+            ];
+        }, 'approval_assignment_slots', $workspaceId);
     }
 
     public function exceptionCandidates(string $workspaceId, ?string $before, int $limit): array
@@ -177,7 +194,7 @@ class EloquentApprovalQueryRepository implements ApprovalQueryRepository
             ->where('request.workspace_id', $workspaceId)
             ->where('request.request_id', $requestId)
             ->select('audit.id as cursor_id', 'audit.uuid as cursor_uuid', 'audit.uuid as uuid', 'audit.event_sequence', 'audit.event_type',
-                'audit.occurred_at', 'audit.payload');
+                'audit.occurred_at', 'audit.payload', 'request.workspace_id');
 
         return $this->page($query, $before, $limit, 'audit.id', static fn ($row): array => [
             'uuid' => $row->uuid,
@@ -204,14 +221,19 @@ class EloquentApprovalQueryRepository implements ApprovalQueryRepository
             $cursorId = $this->db->connection()->table($cursorTable)
                 ->where('workspace_id', $workspaceId)
                 ->where('uuid', $before)
-                ->value('id');
-            if ($cursorId === null) {
+                ->first(['id', 'workspace_id', 'uuid']);
+            if ($cursorId === null || $cursorId->workspace_id !== $workspaceId || $cursorId->uuid !== $before) {
                 throw new \InvalidArgumentException('Cursor does not exist in workspace');
             }
-            $query->where($cursorColumn, '<', $cursorId);
+            $query->where($cursorColumn, '<', $cursorId->id);
         }
         $query->orderByDesc($cursorColumn);
         $rows = $query->limit($limit + 1)->get();
+        foreach ($rows as $row) {
+            if ($row->workspace_id !== $workspaceId) {
+                throw new DomainException('Read projection contains a foreign workspace');
+            }
+        }
         $more = $rows->count() > $limit;
         $items = [];
         $last = null;

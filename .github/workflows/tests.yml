@@ -7,7 +7,10 @@ jobs:
       fail-fast: false
       matrix:
         laravel: ['12', '13']
-        php: ['8.3', '8.4', '8.5']
+        php: ['8.2', '8.3', '8.4', '8.5']
+        exclude:
+          - laravel: '13'
+            php: '8.2'
         include:
           - laravel: '12'
             testbench: '10'
@@ -18,11 +21,13 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php }}
-          extensions: mbstring, dom, sqlite3, pdo_sqlite
+          extensions: mbstring, dom, xml, xmlwriter, sqlite3, pdo_sqlite
           tools: composer:v2
           coverage: none
       - run: composer validate --strict
       - run: composer require --dev "laravel/framework:^${{ matrix.laravel }}.0" "orchestra/testbench:^${{ matrix.testbench }}.0" --no-interaction --no-update
+      - if: matrix.php == '8.2'
+        run: composer remove --dev laravel/pint --no-update --no-interaction
       - run: composer update --prefer-dist --no-interaction
       - run: composer dump-autoload --optimize --strict-psr
       - run: composer test

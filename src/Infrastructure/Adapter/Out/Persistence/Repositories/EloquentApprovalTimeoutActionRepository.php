@@ -34,9 +34,10 @@ class EloquentApprovalTimeoutActionRepository implements ApprovalTimeoutActionRe
             ->where('approval_id', $approval->id)->where('stage_key', $record->stageKey)
             ->where('action_id', $record->actionId)->first();
         if ($existing !== null) {
+            $storedDueAt = Utc::fromDb((string) $existing->due_at);
             if ($existing->action_type !== $record->type->value ||
                 $existing->handler_key !== $record->handlerKey ||
-                Utc::toDb($record->dueAt) !== (string) $existing->due_at) {
+                $storedDueAt === null || Utc::toDb($record->dueAt) !== Utc::toDb($storedDueAt)) {
                 throw new DomainException('Frozen timeout action was modified');
             }
 

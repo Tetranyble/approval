@@ -32,6 +32,8 @@ class AssignmentEngine
             $byStrategy[$key] = $resolver;
         }
 
+        $byStrategy[AssignmentStrategy::CONFIGURED->value] ??= new Resolvers\ConfiguredResolver;
+
         foreach (AssignmentStrategy::cases() as $strategy) {
             if (! isset($byStrategy[$strategy->value])) {
                 throw new \InvalidArgumentException(

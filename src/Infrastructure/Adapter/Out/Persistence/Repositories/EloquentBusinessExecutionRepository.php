@@ -147,7 +147,7 @@ class EloquentBusinessExecutionRepository implements BusinessExecutionRepository
         $row = $this->db->connection()->table('approval_business_executions')
             ->where('workspace_id', $workspaceId)->where('request_id', $requestId)->first();
 
-        return $row === null ? null : new BusinessExecutionStatus(
+        return $row === null || $row->workspace_id !== $workspaceId || $row->request_id !== $requestId ? null : new BusinessExecutionStatus(
             $row->uuid, $row->status, (int) $row->attempts,
             Utc::fromDb($row->succeeded_at), Utc::fromDb($row->failed_at),
         );

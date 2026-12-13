@@ -36,12 +36,12 @@ class ApprovalPublicFields
 
     public static function detail(array $value): array
     {
-        $result = self::only($value, self::SUMMARY);
+        $result = self::only($value, [...self::SUMMARY, 'predecessor_uuid']);
         $result['stages'] = array_map(static fn (array $stage): array => self::only(
             $stage, ['uuid', 'stage_key', 'status', 'activated_at', 'expiry_at']
         ), $value['stages'] ?? []);
         $result['decisions'] = array_map(static fn (array $decision): array => self::only(
-            $decision, ['uuid', 'stage_key', 'vote', 'decided_at', 'delegated', 'reason_code']
+            $decision, ['uuid', 'stage_key', 'vote', 'decided_at', 'recorded_at', 'delegated', 'reason_code', 'automatic', 'retained']
         ), $value['decisions'] ?? []);
         $result['exception_reviews'] = array_map(static fn (array $review): array => self::only(
             $review, ['uuid', 'stage_key', 'rule_key', 'rule_version', 'status', 'reviewed_at', 'reason_code']

@@ -8,6 +8,7 @@ use Tetranyble\Approval\Application\Identity\PublicUuid;
 use Tetranyble\Approval\Application\Port\Out\Persistence\ApprovalPublicIdRepository;
 use Tetranyble\Approval\Infrastructure\Adapter\In\Http\Contracts\ApprovalHttpPrincipalResolver;
 use Tetranyble\Approval\Infrastructure\Adapter\In\Http\DTO\ApprovalHttpPrincipal;
+use Tetranyble\Approval\Infrastructure\Adapter\Out\Workspace\ApprovalWorkspaceContext;
 
 readonly class ApprovalHttpContext
 {
@@ -18,12 +19,15 @@ readonly class ApprovalHttpContext
 
     public function principal(Request $request): ApprovalHttpPrincipal
     {
-        if ($request->user() === null) {
+        if ($request->user() === null && auth()->user() === null) {
             throw new AuthenticationException('Authentication is required');
         }
 
         // Host implementation must derive both IDs from its validated auth/session context.
-        return $this->resolver->resolve($request);
+        $principal = $this->resolver->resolve($request);
+        app(ApprovalWorkspaceContext::class)->assertMatches($principal->workspaceId);
+
+        return $principal;
     }
 
     public function internalRequestId(string $workspaceId, string $uuid): string

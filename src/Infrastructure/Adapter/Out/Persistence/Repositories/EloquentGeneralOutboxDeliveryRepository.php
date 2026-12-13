@@ -135,7 +135,8 @@ class EloquentGeneralOutboxDeliveryRepository implements GeneralOutboxDeliveryRe
                 ->where('workspace_id', $workspaceId)
                 ->where('uuid', $eventUuid)
                 ->lockForUpdate()->first();
-            if ($row === null || $row->published_at !== null || $row->failed_at === null) {
+            if ($row === null || $row->workspace_id !== $workspaceId || $row->uuid !== $eventUuid ||
+                $row->published_at !== null || $row->failed_at === null) {
                 return false;
             }
             $db->table('approval_outbox_redrives')->insert([

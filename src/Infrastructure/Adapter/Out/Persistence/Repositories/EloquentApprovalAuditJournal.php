@@ -26,11 +26,12 @@ class EloquentApprovalAuditJournal implements ApprovalAuditJournal
             ->where('request_id', $entry->requestId)
             ->lockForUpdate()->first();
 
-        if ($root === null) {
+        if ($root === null || $root->workspace_id !== $entry->workspaceId || $root->request_id !== $entry->requestId) {
             throw new DomainException('Audit entry references unknown approval');
         }
         $current = (int) $this->db->connection()->table('approval_audits')
-            ->where('approval_id', $root->id)->max('event_sequence');
+            ->where('approval_id', $root->id)->orderByDesc('event_sequence')
+            ->lockForUpdate()->value('event_sequence');
         if (
             $entry->eventSequence !== $current + 1 ||
             $entry->eventSequence > (int) $root->domain_revision

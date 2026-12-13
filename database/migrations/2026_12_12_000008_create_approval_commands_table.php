@@ -8,13 +8,15 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('approval_commands', function (Blueprint $t): void {
-            $t->bigIncrements('id');
-            $t->string('tenant_id', 80);
-            $t->string('command_key', 160);
-            $t->char('request_fingerprint', 64);
-            $t->string('result_request_id', 100);
-            $t->unique(['tenant_id', 'command_key'], 'approval_commands_key_uq');
+        Schema::create('approval_commands', function (Blueprint $table): void {
+            $table->bigIncrements('id');
+            $table->ulid('uuid')->unique();
+            $table->string('workspace_id', 191);
+            $table->string('command_key', 160);
+            $table->char('request_fingerprint', 64);
+            $table->string('result_request_id', 100);
+            $table->unique(['workspace_id', 'command_key'], 'approval_commands_key_uq');
+            $table->index(['workspace_id', 'id']);
         });
     }
 

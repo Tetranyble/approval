@@ -5,6 +5,7 @@ namespace Tetranyble\Approval\Application\Configuration;
 use InvalidArgumentException;
 use Tetranyble\Approval\Domain\Assignment\AssignmentConfig;
 use Tetranyble\Approval\Domain\Assignment\AssignmentStrategy;
+use Tetranyble\Approval\Domain\Assignment\SignatoryPosition;
 use Tetranyble\Approval\Domain\Authorization\AuthorizationMode;
 use Tetranyble\Approval\Domain\Authorization\AuthorizationPolicy;
 use Tetranyble\Approval\Domain\Coordination\CoordinationMode;
@@ -19,6 +20,7 @@ use Tetranyble\Approval\Domain\Decision\Rules\WeightedRule;
 use Tetranyble\Approval\Domain\Delegation\DelegationMode;
 use Tetranyble\Approval\Domain\Rejection\RejectionPolicyConfig;
 use Tetranyble\Approval\Domain\Rejection\RejectionPolicyType;
+use Tetranyble\Approval\Domain\Request\RevisionPolicy;
 use Tetranyble\Approval\Domain\Routing\FlagCondition;
 use Tetranyble\Approval\Domain\Routing\StageDefinition;
 use Tetranyble\Approval\Domain\Routing\StageDependency;
@@ -89,6 +91,12 @@ class WorkflowCompiler
                     'when',
                     'voter_weights',
                     'on_review',
+                    'requester_auto_sign',
+                    'revision_policy',
+                    'allow_defer',
+                    'allow_cancel',
+                    'allow_abstain',
+                    'require_rejection_reason',
                 ],
                 $path
             );
@@ -359,6 +367,24 @@ class WorkflowCompiler
                 "{$p}.on_review"
             );
 
+            $autoSign = ConfigInput::boolean($stage['requester_auto_sign'] ?? false, "{$p}.requester_auto_sign");
+            $revisionPolicy = ConfigInput::enumeration(
+                RevisionPolicy::class, $stage['revision_policy'] ?? 'DISABLED', "{$p}.revision_policy"
+            );
+            $allowDefer = ConfigInput::boolean($stage['allow_defer'] ?? false, "{$p}.allow_defer");
+            if ($allowDefer && $revisionPolicy === RevisionPolicy::DISABLED) {
+                throw new InvalidArgumentException("{$p}: deferral requires a revision policy");
+            }
+            if ($autoSign || $revisionPolicy !== RevisionPolicy::DISABLED) {
+                if (count($rawByKey) !== 1 || $auth->mode !== AuthorizationMode::MANUAL ||
+                    ! $decision instanceof AllRule || $coordination !== CoordinationMode::PARALLEL ||
+                    $delegation !== DelegationMode::DISABLED || $sod !== [] ||
+                    count($rejections) !== 1 || $rejections[0]->type !== RejectionPolicyType::ANY_REJECT ||
+                    isset($conditionalKeys[$key])) {
+                    throw new InvalidArgumentException("{$p}: revision and requester auto-sign require a single manual parallel ALL stage, ANY_REJECT, no delegation or SoD");
+                }
+            }
+
             $compiled[$key] = new CompiledStage(
                 key: $key,
                 authorization: $auth,
@@ -374,6 +400,12 @@ class WorkflowCompiler
                 sod: $sod,
                 voterWeights: $weights,
                 reviewHandler: $review,
+                requesterAutoSign: $autoSign,
+                revisionPolicy: $revisionPolicy,
+                allowDefer: $allowDefer,
+                allowCancel: ConfigInput::boolean($stage['allow_cancel'] ?? true, "{$p}.allow_cancel"),
+                allowAbstain: ConfigInput::boolean($stage['allow_abstain'] ?? true, "{$p}.allow_abstain"),
+                requireRejectionReason: ConfigInput::boolean($stage['require_rejection_reason'] ?? false, "{$p}.require_rejection_reason"),
             );
         }
 
@@ -645,7 +677,30 @@ class WorkflowCompiler
             AssignmentStrategy::HIERARCHY => $this->hierarchyAssignment($v, $path),
 
             AssignmentStrategy::DYNAMIC => $this->dynamicAssignment($v, $path),
+
+            AssignmentStrategy::CONFIGURED => $this->configuredAssignment($v, $path),
         };
+    }
+
+    private function configuredAssignment(array $v, string $path): AssignmentConfig
+    {
+        ConfigInput::fields($v, ['strategy', 'positions'], [], $path);
+        $positions = [];
+        foreach (ConfigInput::list($v['positions'], "$path.positions") as $i => $raw) {
+            $p = "$path.positions.$i";
+            $position = ConfigInput::object($raw, $p);
+            ConfigInput::fields($position, ['key', 'name', 'source'], ['required'], $p);
+            if (! ConfigInput::boolean($position['required'] ?? true, "$p.required")) {
+                throw new InvalidArgumentException("$p: configured positions must be required");
+            }
+            $positions[] = new SignatoryPosition(
+                ConfigInput::identifier($position['key'], "$p.key"),
+                ConfigInput::text($position['name'], "$p.name"),
+                ConfigInput::text($position['source'], "$p.source"),
+            );
+        }
+
+        return AssignmentConfig::configured($positions);
     }
 
     private function userAssignment(

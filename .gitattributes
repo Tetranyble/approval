@@ -1,3 +1,7 @@
 /tests export-ignore
 /.github export-ignore
 /phpunit.xml.dist export-ignore
+/phpstan.neon export-ignore
+/deptrac.yaml export-ignore
+/pint.json export-ignore
+/.circleci export-ignore

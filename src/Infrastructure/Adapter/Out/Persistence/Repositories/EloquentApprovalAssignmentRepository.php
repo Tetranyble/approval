@@ -31,10 +31,10 @@ class EloquentApprovalAssignmentRepository implements ApprovalAssignmentReposito
             return null;
         }
 
-        $row = $this->db->connection()->table('approval_assignments')
+        $query = $this->db->connection()->table('approval_assignments')
             ->where('approval_id', $root->id)
-            ->where('stage_key', $stageKey)
-            ->first();
+            ->where('stage_key', $stageKey);
+        $row = ($this->db->connection()->transactionLevel() > 0 ? $query->lockForUpdate() : $query)->first();
 
         return $row === null ? null : $this->fromRow($root, $row);
     }
@@ -53,7 +53,7 @@ class EloquentApprovalAssignmentRepository implements ApprovalAssignmentReposito
         $stage = $this->db->connection()->table('approval_stages')
             ->where('approval_id', $root->id)
             ->where('stage_key', $snapshot->stageKey)
-            ->first();
+            ->lockForUpdate()->first();
         if (
             $stage === null ||
             $stage->activated_at === null ||
@@ -65,13 +65,13 @@ class EloquentApprovalAssignmentRepository implements ApprovalAssignmentReposito
         $existing = $this->db->connection()->table('approval_assignments')
             ->where('approval_id', $root->id)
             ->where('stage_key', $snapshot->stageKey)
-            ->first();
+            ->lockForUpdate()->first();
         if ($existing !== null) {
             if ($this->sameSnapshot($snapshot, $this->fromRow($root, $existing))) {
                 $indexed = $this->db->connection()->table('approval_assignment_slots')
                     ->where('approval_id', $root->id)
                     ->where('stage_key', $snapshot->stageKey)
-                    ->orderBy('ordinal')->get(['principal_id', 'weight', 'ordinal']);
+                    ->orderBy('ordinal')->lockForUpdate()->get(['principal_id', 'weight', 'ordinal']);
                 if ($indexed->count() !== count($snapshot->slots)) {
                     throw new DomainException('Frozen assignment index is incomplete');
                 }
@@ -112,6 +112,7 @@ class EloquentApprovalAssignmentRepository implements ApprovalAssignmentReposito
             'business_ordered' => $snapshot->businessOrdered,
             'provenance_hash' => $snapshot->provenanceHash,
             'slots' => json_encode($slots, JSON_THROW_ON_ERROR),
+            'position_actors' => $snapshot->positionActors === [] ? null : json_encode($snapshot->positionActors, JSON_THROW_ON_ERROR),
         ]);
 
         // Indexed projection of immutable frozen slots, in the SAME transaction.
@@ -135,11 +136,16 @@ class EloquentApprovalAssignmentRepository implements ApprovalAssignmentReposito
             ->where('workspace_id', $workspaceId)
             ->where('request_id', $requestId);
 
-        return ($lock ? $query->lockForUpdate() : $query)->first();
+        $row = ($lock || $this->db->connection()->transactionLevel() > 0 ? $query->lockForUpdate() : $query)->first();
+
+        return $row === null || $row->workspace_id !== $workspaceId || $row->request_id !== $requestId ? null : $row;
     }
 
     private function fromRow(Approval $root, object $row): ApprovalAssignmentSnapshot
     {
+        if ($row->workspace_id !== $root->workspace_id) {
+            throw new DomainException('Frozen assignment workspace mismatch');
+        }
         $raw = json_decode($row->slots, true, 512, JSON_THROW_ON_ERROR);
         $slots = array_map(
             static fn (array $slot): ApprovalSlot => new ApprovalSlot(
@@ -161,7 +167,15 @@ class EloquentApprovalAssignmentRepository implements ApprovalAssignmentReposito
             businessOrdered: (bool) $row->business_ordered,
             provenanceHash: (string) $row->provenance_hash,
             slots: $slots,
+            positionActors: $row->position_actors === null ? [] : json_decode($row->position_actors, true, 512, JSON_THROW_ON_ERROR),
         );
+    }
+
+    private static function canonicalPositions(array $positions): array
+    {
+        ksort($positions, SORT_STRING);
+
+        return $positions;
     }
 
     private function sameSnapshot(ApprovalAssignmentSnapshot $one, ApprovalAssignmentSnapshot $two): bool
@@ -175,6 +189,7 @@ class EloquentApprovalAssignmentRepository implements ApprovalAssignmentReposito
             $one->strategy !== $two->strategy ||
             $one->businessOrdered !== $two->businessOrdered ||
             $one->provenanceHash !== $two->provenanceHash ||
+            self::canonicalPositions($one->positionActors) !== self::canonicalPositions($two->positionActors) ||
             Utc::toDb($one->resolvedAt) !== Utc::toDb($two->resolvedAt) ||
             count($one->slots) !== count($two->slots)
         ) {

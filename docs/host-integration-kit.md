@@ -8,8 +8,8 @@ The host integration kit is **opt-in**. It follows `Tetranyble\Approval` Ports a
 
 | Package adapter or helper | Host must supply |
 | --- | --- |
-| `HasApprovals` + `ApprovalSubject` + guarded `ApprovalSubjectQueries` | An Eloquent business model with `workspace_id` and `approvalWorkflowKey()` |
-| `AbstractApprovalRuntimeProvider` | Trusted subject lookup, maker, routing facts, directory, automation facts |
+| `HasApprovals` + `ApprovalSubject` + guarded subject application/query ports | An Eloquent business model with `workspace_id` and `approvalWorkflowKey()` |
+| `AbstractApprovalRuntimeProvider` or `AbstractSubjectApprovalRuntimeProvider` | Trusted subject lookup, maker, routing facts, directory, automation facts |
 | Six permission-backed guards | `ApprovalPermissionAuthorizer` with default-deny policy |
 | `LaravelAuthenticatedApprovalPrincipalResolver` | `ApprovalHttpWorkspaceResolver` backed by authenticated membership/session |
 | `AbstractApprovedBusinessActionHandler` | Atomic, idempotent business operation + workflow handler registration |
@@ -56,16 +56,17 @@ final class Loan extends \Illuminate\Database\Eloquent\Model implements Approval
     public function approvalWorkflowKey(): string { return 'LOAN_APPROVAL'; }
 }
 
-$history = $loan->approvals(actorId: (string) auth()->id());
-$latest = $loan->latestApproval(actorId: (string) auth()->id());
-$authorized = $loan->isApprovalAuthorized(actorId: (string) auth()->id());
+$result = $loan->submitForApproval($commandKey);
+$history = $loan->approvals();
+$latest = $loan->latestApproval();
+$authorized = $loan->isApprovalAuthorized();
 ```
 
-The trait requires a **persisted** model with a nonempty `workspace_id`, and uses `getMorphClass()` as `subject_type`. Set up Laravel's morph map if you want a stable business alias (recommended). The `actorId` parameter is explicit: methods never assume the current request or silently authorize a system actor.
+The trait requires a **persisted** model with a nonempty `workspace_id`, and uses `getMorphClass()` as `subject_type`. Set up Laravel's morph map if you want a stable business alias (recommended). The current authenticated principal is resolved by default. An explicit `actorId` is allowed only when it matches the authenticated actor or comes from trusted non-HTTP console/job context, subject to host authorization. Never forward client-provided actor IDs.
 
 All returned summaries contain **only** `uuid`, `status`, `workflow_key`, `workflow_version_id`, and `last_changed_at`. No internal keys, business subject IDs, audit payloads, or Eloquent models are returned. Both workspace-list and per-request view authorization are enforced; inability to read a subject's approvals raises an authorization exception rather than silently claiming none exist.
 
-`hasPendingApproval()` and `isApprovalAuthorized()` reflect the **latest request** for this subject and workflow, not whether an older historical request ever reached that state. The history helper is intentionally bounded to 100 results; advanced pagination stays on the existing approval query API.
+`hasPendingApproval()` and `isApprovalAuthorized()` reflect the **latest request** for this subject and workflow, not whether an older historical request ever reached that state. The history helper is intentionally bounded to 100 results; advanced pagination stays on the existing approval query API. See [subject fluent API](subject-fluent-api.md) for resubmission, optional business facts, public references and complete requisition/change examples.
 
 ### Business effect boundaries
 
@@ -107,3 +108,7 @@ Gate::define('approval.submit', static function (User $user, string $workspaceId
 ```
 
 The `User` methods above are host examples, **not** package APIs. Undefined Gate abilities deny by default. Do not use this adapter for CLI workers, impersonated actors, or system commands without an authenticated principal. Bind a host authorization provider with explicit service-actor policy instead.
+
+## Centralized workspace context
+
+The legacy HTTP-specific workspace resolver is only required in legacy mode. For new integrations configure `single` or `multi` mode as described in [Workspace resolution and tenancy](workspace-resolution.md).

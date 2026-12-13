@@ -2,7 +2,7 @@
 
 [Documentation home](README.md)
 
-A workflow is a directed acyclic graph (DAG) of stages. Each published definition is identified by `workspace_id`, `workflow_key` and `version_id`; its canonical content hash is retained on the request. New definitions should use `workspace_id`, not the legacy `tenant_id` key. Publication and retirement are managed through [workflow administration](veto-and-workflow-administration.md).
+A workflow is a directed acyclic graph (DAG) of stages. Each published definition is identified by `workspace_id`, `workflow_key` and `version_id`; its canonical content hash is retained on the request. Every definition must supply `workspace_id`; unknown top-level fields are rejected. Publication and retirement are managed through [workflow administration](veto-and-workflow-administration.md).
 
 ## Definition structure
 

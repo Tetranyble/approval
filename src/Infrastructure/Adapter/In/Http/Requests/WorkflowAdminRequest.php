@@ -14,7 +14,7 @@ abstract class WorkflowAdminRequest extends FormRequest
     protected function protectedFields(): array
     {
         return [
-            'workspace_id' => ['prohibited'], 'tenant_id' => ['prohibited'],
+            'workspace_id' => ['prohibited'],
             'id' => ['prohibited'], 'uuid' => ['prohibited'],
             'actor_id' => ['prohibited'], 'created_by' => ['prohibited'],
             'updated_by' => ['prohibited'], 'content_hash' => ['prohibited'],

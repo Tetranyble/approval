@@ -3,6 +3,7 @@
 namespace Tetranyble\Approval\Infrastructure\Providers;
 
 use Illuminate\Support\ServiceProvider;
+use Tetranyble\Approval\Application\Port\In\ApprovalSubjectApplication;
 use Tetranyble\Approval\Application\Port\In\ApprovalSubjectQueries;
 use Tetranyble\Approval\Application\Port\Out\ApprovalAccessGuard;
 use Tetranyble\Approval\Application\Port\Out\ApprovalDelegationAdministrationGuard;
@@ -11,6 +12,7 @@ use Tetranyble\Approval\Application\Port\Out\ApprovalReadAccessGuard;
 use Tetranyble\Approval\Application\Port\Out\ApprovalVetoAccessGuard;
 use Tetranyble\Approval\Application\Port\Out\Persistence\ApprovalSubjectLookup;
 use Tetranyble\Approval\Application\Port\Out\WorkflowAdministrationGuard;
+use Tetranyble\Approval\Application\Services\ApprovalSubjectApplicationService;
 use Tetranyble\Approval\Application\Services\ApprovalSubjectQueryService;
 use Tetranyble\Approval\Infrastructure\Adapter\In\Http\Contracts\ApprovalHttpPrincipalResolver;
 use Tetranyble\Approval\Infrastructure\Adapter\In\Http\Support\LaravelAuthenticatedApprovalPrincipalResolver;
@@ -24,8 +26,8 @@ use Tetranyble\Approval\Infrastructure\Adapter\Out\Persistence\Repositories\Eloq
 
 /**
  * Explicit opt-in host convenience bindings. The host MUST supply:
- * ApprovalPermissionAuthorizer, ApprovalHttpWorkspaceResolver and
- * ApprovalRuntimeProvider. No allow-all defaults are registered.
+ * ApprovalPermissionAuthorizer and ApprovalRuntimeProvider, plus workspace
+ * resolution as required by the configured mode. No allow-all defaults.
  */
 class ApprovalHostIntegrationServiceProvider extends ServiceProvider
 {
@@ -39,6 +41,7 @@ class ApprovalHostIntegrationServiceProvider extends ServiceProvider
             WorkflowAdministrationGuard::class => PermissionBasedWorkflowAdministrationGuard::class,
             ApprovalDelegationAdministrationGuard::class => PermissionBasedDelegationAdministrationGuard::class,
             ApprovalHttpPrincipalResolver::class => LaravelAuthenticatedApprovalPrincipalResolver::class,
+            ApprovalSubjectApplication::class => ApprovalSubjectApplicationService::class,
             ApprovalSubjectQueries::class => ApprovalSubjectQueryService::class,
         ];
 

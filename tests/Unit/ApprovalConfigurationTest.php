@@ -55,6 +55,10 @@ class ApprovalConfigurationTest extends TestCase
 
         self::assertArrayHasKey('persistence_connection', $configuration);
         self::assertArrayHasKey('http', $configuration);
+        self::assertArrayHasKey('catalog', $configuration);
+        self::assertIsBool($configuration['catalog']['enabled']);
+        self::assertIsArray($configuration['catalog']['workspaces']);
+        self::assertIsString($configuration['catalog']['actor_id']);
         self::assertArrayHasKey('testing', $configuration);
 
         self::assertIsArray($configuration['http']['middleware']);

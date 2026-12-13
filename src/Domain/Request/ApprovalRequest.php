@@ -158,6 +158,9 @@ class ApprovalRequest
         }
 
         $request->emit('REQUEST_SUBMITTED', $at);
+        if ($identity->predecessorId !== null) {
+            $request->emit('REQUEST_RESUBMITTED', $at);
+        }
         $request->applyRouting($transitions, $at);
 
         return $request;
@@ -334,6 +337,30 @@ class ApprovalRequest
             $at,
             $reasonCode
         );
+    }
+
+    public function requestRevision(
+        string $stageKey,
+        string $actorId,
+        RevisionDisposition $disposition,
+        string $comment,
+        DateTimeImmutable $at,
+    ): void {
+        $this->requireActiveStage($stageKey);
+        $this->assertChronological($at);
+        if (trim($actorId) === '' || trim($comment) === '' || strlen($comment) > 2000 ||
+            isset($this->byStageActor[$stageKey][$actorId]) ||
+            isset($this->byStagePrincipal[$stageKey][$actorId]) ||
+            ($this->stageExpiryAt($stageKey) !== null && $at >= $this->stageExpiryAt($stageKey))) {
+            throw new DomainException('Revision requires an outstanding decision and a valid comment before expiry');
+        }
+        $status = ApprovalRequestStatus::from($disposition->value);
+        $this->machine->assertRequestTransition($this->status, $status);
+        $this->status = $status;
+        $this->recordEvent(new ApprovalDomainEvent(
+            $this->identity->id, 'REQUEST_'.$status->value, $at, $stageKey,
+            actorId: $actorId, comment: $comment,
+        ), $at);
     }
 
     public function status(): ApprovalRequestStatus
@@ -616,6 +643,10 @@ class ApprovalRequest
             );
         }
 
+        if (($decision->automatic && $decision->actorId !== $this->identity->requesterId) ||
+            ($decision->retainedFromDecisionId !== null && $this->identity->predecessorId === null)) {
+            throw new DomainException('Signature provenance disagrees with request identity');
+        }
         $stageKey = $decision->stageKey;
 
         $reviewer = $this->exceptionReviewsByStage[$stageKey]->reviewerId ?? null;
@@ -1206,6 +1237,13 @@ class ApprovalRequest
                     'Approved human stage has no positive recorded vote'
                 );
             }
+        }
+
+        // A returned/deferred attempt is terminal for voting but preserves its active
+        // stage state and historical signatures for the successor attempt.
+        if (in_array($snapshot->status, [ApprovalRequestStatus::RETURNED, ApprovalRequestStatus::DEFERRED], true) &&
+            (count($snapshot->stageStates) !== 1 || ! in_array(StageState::ACTIVE, $snapshot->stageStates, true))) {
+            throw new DomainException('Invalid returned or deferred attempt');
         }
 
         // Validate overall request status.

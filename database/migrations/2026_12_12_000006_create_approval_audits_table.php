@@ -8,15 +8,18 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('approval_audits', function (Blueprint $t): void {
-            $t->bigIncrements('id');
-            $t->unsignedBigInteger('approval_id');
-            $t->unsignedBigInteger('event_sequence');
-            $t->string('event_type', 80);
-            $t->dateTime('occurred_at', 6);
-            $t->json('payload');
-            $t->unique(['approval_id', 'event_sequence'], 'approval_audits_sequence_uq');
-            $t->foreign('approval_id', 'approval_audits_request_fk')->references('id')->on('approvals')->restrictOnDelete();
+        Schema::create('approval_audits', function (Blueprint $table): void {
+            $table->bigIncrements('id');
+            $table->ulid('uuid')->unique();
+            $table->string('workspace_id', 191);
+            $table->unsignedBigInteger('approval_id');
+            $table->unsignedBigInteger('event_sequence');
+            $table->string('event_type', 80);
+            $table->dateTime('occurred_at', 6);
+            $table->json('payload');
+            $table->unique(['approval_id', 'event_sequence'], 'approval_audits_sequence_uq');
+            $table->foreign(['workspace_id', 'approval_id'], 'approval_audits_request_fk')->references(['workspace_id', 'id'])->on('approvals')->restrictOnDelete();
+            $table->index(['workspace_id', 'id']);
         });
     }
 

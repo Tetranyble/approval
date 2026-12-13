@@ -9,6 +9,8 @@ class AssignmentConfig
         public array $userIds = [],
         public ?string $selector = null,
         public ?int $level = null,
+        /** @var list<SignatoryPosition> */
+        public array $positions = [],
     ) {}
 
     public static function users(array $ids): self
@@ -78,6 +80,23 @@ class AssignmentConfig
             AssignmentStrategy::DYNAMIC,
             selector: self::name($resolverKey)
         );
+    }
+
+    /** @param list<SignatoryPosition> $positions */
+    public static function configured(array $positions): self
+    {
+        if ($positions === [] || ! array_is_list($positions)) {
+            throw new \InvalidArgumentException('Configured assignment requires positions');
+        }
+        $seen = [];
+        foreach ($positions as $position) {
+            if (! $position instanceof SignatoryPosition || isset($seen[$position->key])) {
+                throw new \InvalidArgumentException('Invalid or duplicate signatory position');
+            }
+            $seen[$position->key] = true;
+        }
+
+        return new self(AssignmentStrategy::CONFIGURED, positions: $positions);
     }
 
     private static function name(string $value): string

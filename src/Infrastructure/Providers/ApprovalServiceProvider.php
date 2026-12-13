@@ -6,12 +6,14 @@ use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\ServiceProvider;
 use Tetranyble\Approval\Infrastructure\Adapter\In\Http\Routes\ApprovalApiRoutes;
 use Tetranyble\Approval\Infrastructure\Console\ApprovalOutboxStatus;
+use Tetranyble\Approval\Infrastructure\Console\ApprovalStatus;
 use Tetranyble\Approval\Infrastructure\Console\DeliverApprovalTimeouts;
 use Tetranyble\Approval\Infrastructure\Console\DiagnoseApprovalInstallation;
 use Tetranyble\Approval\Infrastructure\Console\DispatchApprovalOutbox;
 use Tetranyble\Approval\Infrastructure\Console\ExecuteApprovedBusinessActions;
 use Tetranyble\Approval\Infrastructure\Console\ProcessApprovalTimeouts;
 use Tetranyble\Approval\Infrastructure\Console\RedriveApprovalOutbox;
+use Tetranyble\Approval\Infrastructure\Console\SeedApprovalWorkflows;
 
 class ApprovalServiceProvider extends ServiceProvider
 {
@@ -38,8 +40,10 @@ class ApprovalServiceProvider extends ServiceProvider
                 ExecuteApprovedBusinessActions::class,
                 DispatchApprovalOutbox::class,
                 ApprovalOutboxStatus::class,
+                ApprovalStatus::class,
                 RedriveApprovalOutbox::class,
                 DiagnoseApprovalInstallation::class,
+                SeedApprovalWorkflows::class,
             ]);
         }
         // Opt-in package schedules: choose package-managed OR manual host schedules, not both.

@@ -22,6 +22,7 @@ class ApprovalAssignment extends Model
 
     protected $casts = [
         'slots' => 'array',
+        'position_actors' => 'array',
         'business_ordered' => 'boolean',
         'resolved_at' => 'immutable_datetime',
     ];
